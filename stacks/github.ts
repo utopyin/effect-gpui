@@ -1,5 +1,6 @@
 /**
- * What CI needs to deploy the docs, written into the GitHub repository: a
+ * What CI needs to release, written into the GitHub repository: the `npm`
+ * environment that npm's trusted publisher is bound to, and for the docs a
  * Cloudflare token scoped to the docs stack, the account it deploys to, and
  * the `prod` environment that holds both. Deploy it once, and again whenever
  * the token's permissions change or it needs rotating:
@@ -22,6 +23,12 @@ const repo = { owner: "utopyin", repository: "effect-gpui" } as const;
 
 /** The environment `.github/workflows/deploy-docs.yml` deploys from. */
 export const ENVIRONMENT = "prod";
+
+/**
+ * The environment `.github/workflows/release.yml` publishes from. Bind the npm
+ * trusted publisher to it, so only that job on `main` can publish.
+ */
+export const NPM_ENVIRONMENT = "npm";
 
 export default Alchemy.Stack(
   "EffectGpuiGitHub",
@@ -57,10 +64,21 @@ export default Alchemy.Stack(
       ],
     });
 
-    // Only a job that names this environment sees its secrets.
+    yield* GitHub.Environment("NpmEnvironment", {
+      ...repo,
+      name: NPM_ENVIRONMENT,
+      deploymentBranchPolicy: { customBranchPolicies: ["main"] },
+    });
+
+    // Only a job that names this environment sees its secrets. Releases deploy
+    // from main (the release workflow) or from a release tag.
     const environment = yield* GitHub.Environment("ProdEnvironment", {
       ...repo,
       name: ENVIRONMENT,
+      deploymentBranchPolicy: {
+        customBranchPolicies: ["main"],
+        customTagPolicies: ["effect-gpui@*"],
+      },
     });
 
     yield* GitHub.Secret("CloudflareApiToken", {

@@ -17,6 +17,8 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    # npm's trusted publisher is bound to this environment, which only main can use.
+    environment: npm
     outputs:
       published: ${{ steps.changesets.outputs.published }}
     steps:
