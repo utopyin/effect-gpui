@@ -655,7 +655,7 @@ function navigation(h: H, filter: Filter, list: boolean, favorite: boolean, lock
             items_center: true,
             justify_center: true,
           })
-          .children(icon(h, "layers", "#FFFFFF", 16)),
+          .children(icon(h, "workspace", "#FFFFFF", 16)),
       ),
       views.map((view) => {
         const active = filter === view || (view === "All issues" && !isView(filter));
