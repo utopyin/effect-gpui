@@ -57,7 +57,8 @@ Postgres saves the order. When priority sorting is active, dragging changes
 status and priority determines the order. Press **P** to resume manual ordering.
 
 The app uses the system UI font on macOS, Inter on Linux and Segoe UI on
-Windows. The screenshot comes from the Linux test image at 2× display scale.
+Windows. The screenshot comes from macOS at 2× display scale. Icons are
+[Nucleo](https://nucleoapp.com) UI glyphs.
 
 ## Keyboard shortcuts
 
@@ -81,6 +82,15 @@ Windows. The screenshot comes from the Linux test image at 2× display scale.
 The title field handles text editing shortcuts. Choosing a status, priority
 or label returns focus to the title without replacing its text. Press Escape
 to close a picker, then Escape again to return to the board.
+
+## Package for macOS
+
+Run `bun run build` in `client/` to build the app into `dist/app`. GPUI Shell
+then wraps it with [the icon](client/icon.png) into `dist/bundle/Orbit.app`, and
+`hdiutil` packs that into `dist/Orbit.dmg` with an Applications shortcut. The
+bundle holds no shell runtime: the first launch uses an installed GPUI Shell
+0.13 or downloads v0.13.0. The bundle is unsigned. Sign and notarize it before
+you share it. Pass `--no-bundle` to skip packaging.
 
 ## Test without opening the desktop app
 
