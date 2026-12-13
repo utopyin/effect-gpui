@@ -48,7 +48,15 @@ function OGImage({ title, description }: { title: string; description?: string }
           {title}
         </p>
         {description ? (
-          <p style={{ margin: 0, maxWidth: "960px", fontSize: "36px", lineHeight: 1.35, color: "#a3a3a3" }}>
+          <p
+            style={{
+              margin: 0,
+              maxWidth: "960px",
+              fontSize: "36px",
+              lineHeight: 1.35,
+              color: "#a3a3a3",
+            }}
+          >
             {description}
           </p>
         ) : null}
