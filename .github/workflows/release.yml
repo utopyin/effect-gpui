@@ -1,0 +1,59 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  # npm trusted publishing exchanges the workflow's OIDC token for a publish token.
+  id-token: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      published: ${{ steps.changesets.outputs.published }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      # changeset publish runs the npm CLI, and trusted publishing needs npm 11.5.1 or later.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - run: npm install -g npm@^11.15.0
+
+      - run: bun install --frozen-lockfile
+
+      - run: bun run check
+      - run: bun run test:lint
+      - run: bun test
+
+      # With pending changesets, open or update the release pull request.
+      # Once it's merged, publish the new version to npm and tag a GitHub release.
+      - id: changesets
+        uses: changesets/action@v1
+        with:
+          version: bun run version-packages
+          publish: bun run publish-packages
+          title: "chore: release"
+          commit: "chore: release"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Releases created with GITHUB_TOKEN don't trigger other workflows, so deploy here.
+  docs:
+    needs: release
+    if: needs.release.outputs.published == 'true'
+    uses: ./.github/workflows/deploy-docs.yml
+    secrets: inherit

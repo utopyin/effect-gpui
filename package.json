@@ -2,7 +2,21 @@
   "name": "effect-gpui",
   "version": "0.0.0",
   "description": "A native GPUI Shell renderer for Effect UI and Effect Atom.",
-  "repository": "github:utopyin/effect-gpui",
+  "keywords": [
+    "desktop",
+    "effect",
+    "effect-atom",
+    "effect-ui",
+    "gpui",
+    "gpui-shell",
+    "native"
+  ],
+  "homepage": "https://effect-gpui.utopy.sh",
+  "bugs": "https://github.com/utopyin/effect-gpui/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/utopyin/effect-gpui.git"
+  },
   "workspaces": [
     ".",
     "examples/*",
@@ -12,6 +26,8 @@
   "files": [
     "dist/lib",
     "assets/icon.svg",
+    "assets/logo-black.svg",
+    "assets/logo-white.svg",
     "src"
   ],
   "type": "module",
@@ -32,6 +48,9 @@
       "default": "./dist/lib/build.js"
     }
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "bun run check:types",
@@ -40,7 +59,8 @@
     "example": "bun run --cwd examples/counter dev",
     "changeset": "changeset",
     "version-packages": "changeset version && bun install --lockfile-only",
-    "release": "bun run check && bun run test:lint && bun test && bun run build && changeset publish",
+    "publish-packages": "bun run build && changeset publish",
+    "release": "bun run check && bun run test:lint && bun test && bun run publish-packages",
     "board": "bun run --cwd examples/board dev",
     "board:headless": "bun run --cwd examples/board dev --include Api",
     "board:test": "bun run --cwd examples/board test:headless",
