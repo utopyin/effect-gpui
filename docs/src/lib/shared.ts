@@ -15,8 +15,11 @@ export const gitConfig = {
 
 const getImageUrl = createGetUrl(docsImageRoute);
 
+/** Bump when the OG image design changes so social caches refetch it. */
+const imageVersion = 2;
+
 export function getPageImageUrl(page: { slugs: string[]; locale?: string }) {
   const segments = [...page.slugs, "image.webp"];
 
-  return { segments, url: `${siteUrl}${getImageUrl(segments, page.locale)}` };
+  return { segments, url: `${siteUrl}${getImageUrl(segments, page.locale)}?v=${imageVersion}` };
 }
