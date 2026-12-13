@@ -1,0 +1,145 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "9bc1c6c4-18d7-4794-a73e-ae99d82ad0b2",
+  "prevIds": [
+    "58503840-1797-469f-b653-b8ae8a22035f"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "label"
+      ],
+      "writes": [
+        "s|enum|public.label",
+        "n|enum|public.label",
+        "e|enum|public.label",
+        "n|type|public.label"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "priority"
+      ],
+      "writes": [
+        "s|enum|public.priority",
+        "n|enum|public.priority",
+        "e|enum|public.priority",
+        "n|type|public.priority"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tasks",
+        "label"
+      ],
+      "writes": [
+        "s|col|public.tasks.label",
+        "n|col|public.tasks.label",
+        "e|col|public.tasks.label"
+      ],
+      "reads": [
+        "n|tbl|public.tasks",
+        "n|sch|public",
+        "n|enum|public.label"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tasks",
+        "priority"
+      ],
+      "writes": [
+        "s|col|public.tasks.priority",
+        "n|col|public.tasks.priority",
+        "e|col|public.tasks.priority"
+      ],
+      "reads": [
+        "n|tbl|public.tasks",
+        "n|sch|public",
+        "n|enum|public.priority"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "label",
+        "values": [
+          "Feature",
+          "Improvement",
+          "Design",
+          "Bug"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "priority",
+        "values": [
+          "Low",
+          "Medium",
+          "High",
+          "Urgent"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tasks",
+        "name": "label",
+        "type": "label",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'Feature'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tasks",
+        "name": "priority",
+        "type": "priority",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'Medium'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

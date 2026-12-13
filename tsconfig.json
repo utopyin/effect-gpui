@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/@effect/tsgo/schema.json",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["bun"],
+    "rewriteRelativeImportExtensions": true,
+    "paths": {
+      "effect-gpui": ["./src/index.ts"],
+      "effect-gpui/*": ["./src/*.ts"]
+    },
+    "tsBuildInfoFile": "./node_modules/.cache/type-check/root.tsbuildinfo"
+  },
+  "include": ["*.ts", "scripts", "src", "types", "test", "examples"],
+  "exclude": ["**/dist", "**/.alchemy", "**/node_modules"]
+}
