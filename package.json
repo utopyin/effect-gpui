@@ -48,6 +48,8 @@
     "board:native": "bun run --cwd examples/board test:native",
     "docs": "bun run --cwd docs dev",
     "docs:build": "bun run --cwd docs build",
+    "docs:deploy": "ALCHEMY_TELEMETRY_DISABLED=1 alchemy deploy --stage prod --yes --no-input",
+    "deploy:github": "ALCHEMY_TELEMETRY_DISABLED=1 alchemy deploy -c stacks/github.ts --stage prod",
     "prepare": "effect-tsgo patch",
     "fix": "oxlint . --fix --disable-nested-config && oxfmt . --disable-nested-config",
     "check": "bun run check:lint && bun run check:types",
@@ -56,10 +58,14 @@
     "test:lint": "node --test --test-reporter=dot scripts/lint/tests/rules.ts"
   },
   "devDependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@alchemy.run/github": "2.0.0-beta.88",
     "@changesets/cli": "^3.2.0",
+    "@effect/platform-node": "4.2.1",
     "@effect/tsgo": "0.73.7",
     "@stylistic/eslint-plugin": "^5.10.0",
     "@types/bun": "^1.4.5",
+    "alchemy": "2.0.0-beta.88",
     "effect": "4.2.1",
     "oxfmt": "^0.74.0",
     "oxlint": "1.89.0",

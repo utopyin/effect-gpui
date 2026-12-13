@@ -32,6 +32,23 @@ bun run docs           # dev server on http://localhost:3000
 bun run docs:build
 ```
 
+### Deployment
+
+[Alchemy](https://alchemy.run) deploys the site to a Cloudflare Worker at
+[effect-gpui.utopy.sh](https://effect-gpui.utopy.sh). The stack is defined in
+`alchemy.run.ts` at the repository root, and its state lives in Alchemy's
+Cloudflare state store.
+
+The `Deploy docs` workflow runs `bun run docs:deploy` when a GitHub release is
+published, and it can also be started by hand. It reads `CLOUDFLARE_API_TOKEN`
+and `CLOUDFLARE_ACCOUNT_ID` from the repository's `prod` environment.
+`stacks/github.ts` creates that environment, a Cloudflare token scoped to the
+docs stack, and both secrets. Run `bun run deploy:github` once, and again to
+rotate the token.
+
+To deploy from your machine, run `bunx alchemy profile edit` once to connect
+Cloudflare, then `bun run docs:deploy`.
+
 ## Releases
 
 Run `bun run changeset` with each user-facing change. Review the plan with

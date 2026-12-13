@@ -3,29 +3,14 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import { defineConfig } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import { fumadocsMdx } from "fumadocs-mdx/vite";
-import { nitro } from "nitro/vite";
 
+// Alchemy injects its Cloudflare Worker plugin when it builds or serves this
+// project. See alchemy.run.ts at the repository root.
 export default defineConfig({
   server: {
     port: 3000,
   },
-  plugins: [
-    fumadocsMdx(),
-    tailwindcss(),
-    tanstackStart({
-      prerender: {
-        enabled: true,
-      },
-    }),
-    react(),
-    // please see https://tanstack.com/start/latest/docs/framework/react/guide/hosting#nitro for guides on hosting
-    nitro({
-      preset: "vercel",
-      routeRules: {
-        "/": { redirect: { to: "/docs", status: 308 } },
-      },
-    }),
-  ],
+  plugins: [fumadocsMdx(), tailwindcss(), tanstackStart(), react()],
   resolve: {
     tsconfigPaths: true,
     alias: {

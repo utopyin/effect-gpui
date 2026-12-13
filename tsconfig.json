@@ -10,6 +10,6 @@
     },
     "tsBuildInfoFile": "./node_modules/.cache/type-check/root.tsbuildinfo"
   },
-  "include": ["*.ts", "scripts", "src", "types", "test", "examples"],
+  "include": ["*.ts", "scripts", "stacks", "src", "types", "test", "examples"],
   "exclude": ["**/dist", "**/.alchemy", "**/node_modules"]
 }
