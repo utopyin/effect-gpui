@@ -9,7 +9,7 @@ import {
   MarkdownCopyButton,
   ViewOptionsPopover,
 } from "fumadocs-ui/layouts/docs/page";
-import { getPageImageUrl, gitConfig } from "@/lib/shared";
+import { appDescription, appName, getPageImageUrl, gitConfig, siteUrl } from "@/lib/shared";
 import { Suspense, use } from "react";
 import { useMDXComponents } from "@/components/mdx";
 
@@ -21,9 +21,30 @@ export const Route = createFileRoute("/docs/$")({
     await docsClient.getPage(data.path)?.preload();
     return data;
   },
-  head: ({ loaderData }) => ({
-    meta: loaderData ? [{ property: "og:image", content: loaderData.imageUrl }] : [],
-  }),
+  head: ({ loaderData }) => {
+    if (!loaderData) return {};
+    const title = loaderData.title === appName ? appName : `${loaderData.title} | ${appName}`;
+    const description = loaderData.description ?? appDescription;
+
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:type", content: "website" },
+        { property: "og:site_name", content: appName },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:url", content: `${siteUrl}${loaderData.url}` },
+        { property: "og:image", content: loaderData.imageUrl },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: title },
+        { name: "twitter:description", content: description },
+        { name: "twitter:image", content: loaderData.imageUrl },
+      ],
+    };
+  },
 });
 
 const serverLoader = createServerFn({
@@ -36,6 +57,7 @@ const serverLoader = createServerFn({
 
     return {
       path: page.path,
+      url: page.url,
       title: page.data.title,
       description: page.data.description,
       markdownUrl: `${page.url}.md`,

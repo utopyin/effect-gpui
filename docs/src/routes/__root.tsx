@@ -1,5 +1,6 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
 import * as React from "react";
+import { appDescription, appName } from "@/lib/shared";
 import appCss from "@/styles/app.css?url";
 import { RootProvider } from "fumadocs-ui/provider/tanstack";
 
@@ -14,11 +15,11 @@ export const Route = createRootRoute({
         content: "width=device-width, initial-scale=1",
       },
       {
-        title: "effect-gpui",
+        title: appName,
       },
       {
         name: "description",
-        content: "A native GPUI Shell renderer for Effect UI and Effect Atom.",
+        content: appDescription,
       },
     ],
     links: [{ rel: "stylesheet", href: appCss }],
