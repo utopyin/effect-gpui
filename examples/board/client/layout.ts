@@ -344,8 +344,9 @@ function issues(
       .children(
         h.row
           .style({
-            pl: list ? 12 : 5,
-            pr: 1,
+            // Center the status icon and the + button on the cards' icons below.
+            pl: 12,
+            pr: 6.5,
             pb: list ? 0 : 5,
             items_center: true,
             gap: 9,
@@ -582,13 +583,17 @@ function titlebar(h: H, model: State, locked: boolean) {
     .style({ flex_none: true, h: 44, items_center: true })
     .children(
       h.row
-        .style({
-          ...(model.sidebar ? sidebarWidth : { w: 128 }),
-          pl: 96,
-          gap: 4,
-          items_center: true,
-        })
-        .children(tool(h, "Toggle sidebar", "sidebar", Message.Sidebar(), locked)),
+        // Clear the macOS traffic lights. With the sidebar open, align the toggle
+        // with the compose button at the right edge of the sidebar header.
+        .style(
+          model.sidebar
+            ? { ...sidebarWidth, pl: 96, pr: 12, items_center: true }
+            : { w: 128, pl: 96, items_center: true },
+        )
+        .children(
+          model.sidebar && h.div.style({ flex_1: true }),
+          tool(h, "Toggle sidebar", "sidebar", Message.Sidebar(), locked),
+        ),
       h.row
         .style({
           w: "20%",
@@ -644,13 +649,13 @@ function navigation(h: H, filter: Filter, list: boolean, favorite: boolean, lock
       h.row.style({ h: 47, items_center: true }).children(
         h.row
           .style({
-            size: 26,
+            size: 28,
             rounded: 8,
-            bg: "#111326",
+            bg: "#5E57D6",
             items_center: true,
             justify_center: true,
           })
-          .children(icon(h, "layers", "#ECEFFF", 19)),
+          .children(icon(h, "layers", "#FFFFFF", 16)),
       ),
       views.map((view) => {
         const active = filter === view || (view === "All issues" && !isView(filter));
@@ -667,7 +672,7 @@ function navigation(h: H, filter: Filter, list: boolean, favorite: boolean, lock
       h.div.style({ flex_1: true }),
       tool(h, "Keyboard shortcuts", "keyboard", Message.Help(), locked),
     ),
-    h.div.style({ w: hairline, bg: divider }),
+    h.el("fade").prop("style", { w: hairline, flex_none: true }),
     h.column.style({ flex_1: true, min_w: 0, px: 10, pb: 10 }).children(
       h.row
         .style({

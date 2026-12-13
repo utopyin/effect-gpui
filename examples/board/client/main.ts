@@ -1,6 +1,6 @@
 import { app, type AppContext } from "effect-gpui/shell";
 import { Input, InputState, v_flex } from "gpui-base";
-import { svg } from "gpui-kit";
+import { Background, div, svg } from "gpui-kit";
 import { icons } from "./icons.ts";
 import type { Focus, State } from "./model.ts";
 import { Board, Message } from "./view.ts";
@@ -51,6 +51,20 @@ export function setup(
       ...Object.fromEntries(
         Object.keys(icons).map((name) => [name, () => svg(`icons/${name}.svg`)]),
       ),
+      // The rail divider fades in from the top of the window.
+      fade: (id: string) => {
+        const line = div();
+        line.id(id);
+        line.bg(
+          Background.linear_gradient(
+            180,
+            Background.stop("#FFFFFF00", 0),
+            Background.stop("#FFFFFF0D", 0.12),
+          ),
+        );
+
+        return line;
+      },
       column: (id: string) => {
         const column = v_flex();
         column.id(id);
