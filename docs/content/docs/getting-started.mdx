@@ -52,26 +52,35 @@ export default app(Counter, {});
 
 ## Build and run
 
-Add a build script that bundles once, or watches with `--watch`:
+Describe the app with `defineApp`, then run the ready-made CLI. It needs the
+standard Effect platform services, so provide the layer for your runtime:
+
+```sh
+bun add -d @effect/platform-bun gpui-shell
+```
 
 ```ts title="build.ts"
-import { buildApp, watchApp } from "effect-gpui/build";
+import { BunRuntime, BunServices } from "@effect/platform-bun";
+import { Effect } from "effect";
+import { defineApp } from "effect-gpui/build";
+import * as Cli from "effect-gpui/cli";
 
-if (process.argv.includes("--watch")) await watchApp("main.ts", "dist/dev");
-else await buildApp("main.ts", "dist/app");
+const app = defineApp({ name: "Counter", entry: "main.ts" });
+
+Cli.run(app).pipe(Effect.provide(BunServices.layer), BunRuntime.runMain);
 ```
 
 ```sh
-bun build.ts               # one-shot bundle in dist/app
-bunx gpui-shell run ./dist/app
-
-bun build.ts --watch       # opens a window and reloads on save
+bun build.ts build         # one-shot bundle in dist/app
+bun build.ts start         # build, then open the app
+bun build.ts dev           # opens a window and reloads on save
+bun build.ts --help        # every subcommand and flag
 ```
 
 The first shell invocation downloads the runtime. Set
 `GPUI_SHELL_VERSION=v0.13.0` to select the tested version.
 
-`buildApp` emits one ES module and leaves the shell's built-in imports external.
+The build emits one ES module and leaves the shell's built-in imports external.
 It also gives Effect's service prototype a writable `toString` slot during
 bundling, so Effect can initialize under the shell's frozen built-ins without
 editing installed dependencies or requiring `--dev`.
@@ -82,8 +91,10 @@ editing installed dependencies or requiring `--dev`.
 spec. It's handy in CI:
 
 ```sh
-bun build.ts && bunx gpui-shell check ./dist/app --print-spec
+bun build.ts check --print-spec
 ```
+
+`check` also builds and checks every fixture in the app config.
 
 ## TypeScript
 

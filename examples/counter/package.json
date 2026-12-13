@@ -3,16 +3,17 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "bun build.ts",
-    "check": "bun run build && gpui-shell check ./dist/app --print-spec",
-    "dev": "bun build.ts --watch",
-    "start": "bun run build && gpui-shell run ./dist/app"
+    "build": "bun build.ts build",
+    "check": "bun build.ts check --print-spec",
+    "dev": "bun build.ts dev",
+    "start": "bun build.ts start"
   },
   "dependencies": {
     "effect": "4.2.1",
     "effect-gpui": "workspace:*"
   },
   "devDependencies": {
+    "@effect/platform-bun": "4.2.1",
     "gpui-shell": "^0.1.0"
   }
 }

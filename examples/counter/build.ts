@@ -1,4 +1,8 @@
-import { buildApp, watchApp } from "effect-gpui/build";
+import { BunRuntime, BunServices } from "@effect/platform-bun";
+import { Effect } from "effect";
+import { defineApp } from "effect-gpui/build";
+import * as Cli from "effect-gpui/cli";
 
-if (process.argv.includes("--watch")) await watchApp("main.ts", "dist/dev");
-else await buildApp("main.ts", "dist/app");
+const app = defineApp({ name: "Counter", entry: "main.ts" });
+
+Cli.run(app).pipe(Effect.provide(BunServices.layer), BunRuntime.runMain);

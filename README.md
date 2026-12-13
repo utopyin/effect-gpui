@@ -26,7 +26,7 @@ committed update into a fresh native GPUI description.
 - **Effect Atom.** Share state across components and windows with `UiAtom.share`.
 - **Native controls.** Layout containers plus GPUI Base buttons, links, checkboxes, switches, radios and toggles. Register any other native element.
 - **Hot reload.** Rebuild on save and keep the root model and serializable atoms.
-- **One-command bundling.** `buildApp` produces a single module that runs in the shell sandbox.
+- **One-command builds.** Describe the app once, then build, run, check or package it as a macOS `.app` and `.dmg` from a ready-made Effect CLI.
 
 > [!WARNING]
 > Effect UI is experimental. effect-gpui is tested with Effect 4.2.1, Bun 1.4.4
@@ -36,7 +36,7 @@ committed update into a fresh native GPUI description.
 
 ```sh
 bun add effect-gpui effect@~4.2.1
-bun add -d gpui-shell
+bun add -d gpui-shell @effect/platform-bun
 ```
 
 ## Quick start
@@ -76,15 +76,20 @@ export default app(Counter, {});
 
 ```ts
 // build.ts
-import { buildApp, watchApp } from "effect-gpui/build";
+import { BunRuntime, BunServices } from "@effect/platform-bun";
+import { Effect } from "effect";
+import { defineApp } from "effect-gpui/build";
+import * as Cli from "effect-gpui/cli";
 
-if (process.argv.includes("--watch")) await watchApp("main.ts", "dist/dev");
-else await buildApp("main.ts", "dist/app");
+const app = defineApp({ name: "Counter", entry: "main.ts" });
+
+Cli.run(app).pipe(Effect.provide(BunServices.layer), BunRuntime.runMain);
 ```
 
 ```sh
-bun build.ts --watch                            # open a window with hot reload
-bun build.ts && bunx gpui-shell run ./dist/app  # one-shot build and run
+bun build.ts dev     # open a window with hot reload
+bun build.ts start   # one-shot build and run
+bun build.ts bundle  # Counter.app, plus Counter.dmg on macOS
 ```
 
 The first shell invocation downloads the runtime. Set `GPUI_SHELL_VERSION=v0.13.0`
@@ -108,11 +113,12 @@ The docs live in [`docs/`](docs/content/docs) and cover components, elements and
 styling, events, atoms, custom elements, hot reload, mounting and the full API.
 Run them locally with `bun run docs`.
 
-| Entry point         | Contents                                              |
-| ------------------- | ----------------------------------------------------- |
-| `effect-gpui`       | `Gpui` (components, tags, event types) and `GpuiHost` |
-| `effect-gpui/shell` | `app()`, which turns a component into a shell view    |
-| `effect-gpui/build` | `buildApp`, `watchBuild` and `watchApp`               |
+| Entry point         | Contents                                                      |
+| ------------------- | ------------------------------------------------------------- |
+| `effect-gpui`       | `Gpui` (components, tags, event types) and `GpuiHost`         |
+| `effect-gpui/shell` | `app()`, which turns a component into a shell view            |
+| `effect-gpui/build` | `defineApp`, Effect build tasks and Promise helpers           |
+| `effect-gpui/cli`   | An Effect CLI with `build`, `dev`, `start`, `check`, `bundle` |
 
 ## Development
 

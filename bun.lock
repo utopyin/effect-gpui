@@ -67,6 +67,7 @@
         "effect-gpui": "workspace:*",
       },
       "devDependencies": {
+        "@effect/platform-bun": "4.2.1",
         "alchemy": "2.0.0-beta.88",
         "gpui-shell": "^0.1.0",
       },
@@ -105,6 +106,7 @@
         "effect-gpui": "workspace:*",
       },
       "devDependencies": {
+        "@effect/platform-bun": "4.2.1",
         "gpui-shell": "^0.1.0",
       },
     },

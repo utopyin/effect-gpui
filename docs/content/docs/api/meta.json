@@ -1,4 +1,4 @@
 {
   "title": "Reference",
-  "pages": ["shell", "build", "gpui", "gpui-host"]
+  "pages": ["shell", "build", "cli", "gpui", "gpui-host"]
 }

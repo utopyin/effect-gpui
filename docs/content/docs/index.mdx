@@ -22,15 +22,16 @@ each committed update into a fresh native GPUI description.
 3. Effect UI commits changes to a retained tree of `GpuiHost.Node` objects.
 4. On each shell render, `GpuiHost.render` walks that tree and creates fresh
    native builders from `gpui-kit` and `gpui-base`.
-5. `buildApp` bundles the entry with Bun so it runs inside the shell's sandbox.
+5. `effect-gpui/build` bundles the entry with Bun so it runs inside the shell's sandbox.
 
 ## Package entry points
 
-| Import              | Contents                                                      |
-| ------------------- | ------------------------------------------------------------- |
-| `effect-gpui`       | `Gpui` (components, tags, event types) and `GpuiHost`         |
-| `effect-gpui/shell` | `app()`, which turns a component into a GPUI Shell view       |
-| `effect-gpui/build` | `buildApp`, `watchBuild` and `watchApp` for bundling with Bun |
+| Import              | Contents                                                          |
+| ------------------- | ----------------------------------------------------------------- |
+| `effect-gpui`       | `Gpui` (components, tags, event types) and `GpuiHost`             |
+| `effect-gpui/shell` | `app()`, which turns a component into a GPUI Shell view           |
+| `effect-gpui/build` | `defineApp`, Effect build tasks and Promise helpers, run with Bun |
+| `effect-gpui/cli`   | An Effect CLI command with `build`, `dev`, `check` and `bundle`   |
 
 <Cards>
   <Card title="Getting started" href="/docs/getting-started" />

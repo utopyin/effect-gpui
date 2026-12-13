@@ -6,16 +6,17 @@
     "./resource": "./resource.ts"
   },
   "scripts": {
-    "build": "bun build.ts",
-    "dev": "bun build.ts --watch",
-    "start": "bun build.ts --no-bundle && gpui-shell run ../dist/app",
-    "check": "bun build.ts --no-bundle && gpui-shell check ../dist/app && bun build.ts --fixture && gpui-shell check ../dist/fixture --print-spec"
+    "build": "bun build.ts bundle",
+    "dev": "bun build.ts dev",
+    "start": "bun build.ts start",
+    "check": "bun build.ts check --print-spec"
   },
   "dependencies": {
     "effect": "4.2.1",
     "effect-gpui": "workspace:*"
   },
   "devDependencies": {
+    "@effect/platform-bun": "4.2.1",
     "alchemy": "2.0.0-beta.88",
     "gpui-shell": "^0.1.0"
   }

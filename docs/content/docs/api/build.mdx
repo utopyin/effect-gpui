@@ -1,18 +1,146 @@
 ---
 title: effect-gpui/build
-description: Bundle apps for the GPUI Shell sandbox with Bun.
+description: Bundle, run, check and package apps for GPUI Shell with Bun.
 ---
 
 ```ts
-import { buildApp, watchApp, watchBuild, type BuildOptions } from "effect-gpui/build";
+import { build, bundle, check, defineApp, dev, start } from "effect-gpui/build";
 ```
 
-These functions use Bun APIs and must run under Bun.
+These functions use Bun APIs and must run under Bun. The module has three
+layers:
 
-## buildApp
+- **App tasks**: `defineApp`, `build`, `dev`, `start`, `check` and `bundle`.
+  They return Effects that need `FileSystem`, `Path` and `ChildProcessSpawner`.
+  Provide them with a platform layer such as `BunServices.layer`.
+- **Compiling one entry**: `compile` and `watchCompile`. They need no services.
+- **Promise helpers**: `buildApp`, `watchBuild` and `watchApp`, for scripts that
+  don't use Effect.
+
+To get all app tasks as a command line, see [`effect-gpui/cli`](/docs/api/cli).
+
+## defineApp
 
 ```ts
-function buildApp(entry: string, outdir: string, options?: BuildOptions): Promise<BuildOutput>;
+function defineApp<const A extends AppConfig>(app: A): A;
+
+interface AppConfig {
+  readonly name: string;
+  readonly entry: string;
+  readonly outdir?: string;
+  readonly fixtures?: Readonly<Record<string, string>>;
+  readonly manifest?: Dynamic<Manifest>;
+  readonly assets?: Dynamic<Readonly<Record<string, string | Uint8Array>>>;
+  readonly icon?: string;
+}
+
+type Dynamic<A> = A | (() => A | PromiseLike<A>);
+```
+
+Describes an app once. Each target builds into its own folder under `outdir`
+(default `dist`):
+
+| Target         | Entry           | Output               |
+| -------------- | --------------- | -------------------- |
+| `app`          | `entry`         | `<outdir>/app`       |
+| `dev`          | `entry`         | `<outdir>/dev`       |
+| a fixture name | `fixtures[...]` | `<outdir>/<fixture>` |
+
+- `name` is the display name. It's used for the manifest, `<name>.app` and
+  `<name>.dmg`.
+- `fixtures` are extra entries, such as a test view with sample data. `check`
+  builds and checks each one.
+- `manifest` is written as `gpui-shell.json` next to `main.js`. The build fills
+  in `name` and `entry`, and `shell-version` defaults to `0.13.0`.
+- `assets` maps paths relative to the output folder to file contents, such as
+  `icons/home.svg`.
+- `manifest` and `assets` can be functions. They run again on every build,
+  including watch rebuilds. Files whose contents didn't change aren't
+  rewritten.
+- `icon` is a square PNG for the `.app` bundle.
+
+```ts
+const app = defineApp({
+  name: "Orbit",
+  entry: "main.ts",
+  fixtures: { fixture: "test/shell.ts" },
+  icon: "icon.png",
+  manifest: { id: "local.orbit", version: "0.1.0" },
+  assets: () => ({ "icons/dot.svg": "<svg/>" }),
+});
+```
+
+## build
+
+```ts
+function build(
+  app: AppConfig,
+  options?: { readonly target?: Target; readonly hot?: boolean },
+): Effect<string, BuildError | PlatformError, FileSystem | Path>;
+```
+
+Builds a target (default `app`) with its manifest and assets. Returns the
+output folder.
+
+## dev
+
+```ts
+function dev(app: AppConfig): Effect<void, BuildError | PlatformError, BuildServices>;
+```
+
+Watches the app into `<outdir>/dev` and runs `gpui-shell run --watch` on it.
+Ends when the shell exits. Interrupting it, for example with Ctrl-C under
+`runMain`, stops the shell and the watcher.
+
+## start
+
+```ts
+function start(app: AppConfig): Effect<void, BuildError | PlatformError, BuildServices>;
+```
+
+Builds the app, then runs it once with `gpui-shell run`.
+
+## check
+
+```ts
+function check(
+  app: AppConfig,
+  options?: { readonly printSpec?: boolean },
+): Effect<void, BuildError | PlatformError, BuildServices>;
+```
+
+Builds the app and every fixture, then runs `gpui-shell check` on each. It
+fails on the first target that doesn't pass.
+
+## bundle
+
+```ts
+function bundle(
+  app: AppConfig,
+): Effect<{ app: string; dmg?: string }, BuildError | PlatformError, BuildServices>;
+```
+
+Builds the app, then:
+
+1. runs `gpui-shell bundle` to make an unsigned `<outdir>/bundle/<name>.app`;
+2. on macOS, packs it into `<outdir>/<name>.dmg` with an Applications shortcut,
+   using `hdiutil`.
+
+The `.app` holds no shell runtime. On first launch it uses an installed GPUI
+Shell or downloads the version from the manifest. Sign and notarize it before
+you distribute it.
+
+`BuildServices` above stands for `FileSystem | Path | ChildProcessSpawner`.
+Commands are looked up in the local `node_modules/.bin`, then on `PATH`.
+
+## compile
+
+```ts
+function compile<E, R>(
+  entry: string,
+  outdir: string,
+  options?: { readonly hot?: boolean; readonly prepare?: Effect<void, E, R> },
+): Effect<BuildOutput, BuildError | E, R>;
 ```
 
 Bundles `entry` into `outdir/main.js` as a single browser-targeted ES module.
@@ -22,41 +150,43 @@ Bundles `entry` into `outdir/main.js` as a single browser-targeted ES module.
 - The `production` export condition is enabled.
 - A Bun plugin gives Effect's service prototype a writable `toString` slot, so
   Effect initializes under the shell's frozen `Object.prototype`.
+- `prepare` runs after bundling, before the output is published. Use it to
+  write files the shell needs next to `main.js`.
 - With `hot: true`, each output is written to a temporary file and renamed, so
   the shell never loads a partial bundle.
 
-## BuildOptions
+## watchCompile
+
+```ts
+function watchCompile<E, R>(
+  entry: string,
+  outdir: string,
+  options?: { readonly prepare?: Effect<void, E, R> },
+): Effect<void, BuildError | E, R | Scope>;
+```
+
+Compiles with `hot: true`, then watches every local input from the bundle's
+metafile, including workspace packages and atomic editor saves. Files under
+`node_modules` aren't watched. Rebuilds are debounced and run one at a time. A
+failed rebuild logs its cause to stderr and keeps the last bundle. Watching
+stops when the scope closes.
+
+## Promise helpers
 
 ```ts
 interface BuildOptions {
-  /** Enable state restoration in a bundle run with gpui-shell --watch. */
   readonly hot?: boolean;
-  /** Generate the app manifest and any assets before publishing the entry. */
   readonly prepare?: () => Promise<void>;
 }
-```
 
-Use `prepare` to write files the shell needs next to `main.js`, such as icons.
+function buildApp(entry: string, outdir: string, options?: BuildOptions): Promise<BuildOutput>;
 
-## watchBuild
-
-```ts
 function watchBuild(
   entry: string,
   outdir: string,
   options?: Omit<BuildOptions, "hot">,
 ): Promise<() => void>;
-```
 
-Builds with `hot: true`, then watches every local input from the bundle's
-metafile, including workspace packages and atomic editor saves. Files under
-`node_modules` aren't watched. Rebuilds are debounced and serialized. A failed
-rebuild logs the error and keeps the last bundle. Resolves to a function that
-stops the watcher.
-
-## watchApp
-
-```ts
 function watchApp(
   entry: string,
   outdir: string,
@@ -64,6 +194,21 @@ function watchApp(
 ): Promise<void>;
 ```
 
-Runs `watchBuild`, then spawns `gpui-shell run <outdir> --watch` from the local
-`node_modules/.bin` or `PATH`. Resolves when the shell exits and sets
-`process.exitCode` to its exit code. `SIGINT` and `SIGTERM` stop the shell.
+- `buildApp` runs `compile`.
+- `watchBuild` runs `watchCompile` and resolves to a function that stops the
+  watcher.
+- `watchApp` runs `watchBuild`, then `gpui-shell run <outdir> --watch`. It
+  resolves when the shell exits and sets `process.exitCode` to its exit code.
+  `SIGINT` and `SIGTERM` stop the shell.
+
+## BuildError
+
+```ts
+class BuildError {
+  readonly _tag: "BuildError";
+  readonly message: string;
+  readonly cause?: unknown;
+}
+```
+
+A bundle, a `prepare` hook, the manifest, the assets or a shell command failed.

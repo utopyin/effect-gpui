@@ -3,14 +3,16 @@ title: Hot reload
 description: Rebuild on save and keep window state.
 ---
 
-`watchApp` bundles your entry, opens GPUI Shell with `--watch` and rebuilds on
-save:
+The `dev` subcommand bundles your entry into `dist/dev`, opens GPUI Shell with
+`--watch` and rebuilds on save:
 
-```ts title="build.ts"
-import { watchApp } from "effect-gpui/build";
-
-await watchApp("main.ts", "dist/dev");
+```sh
+bun build.ts dev
 ```
+
+See [Getting started](/docs/getting-started#build-and-run) for the `build.ts`
+script. Without the CLI, call `dev(app)` from `effect-gpui/build`, or the
+Promise helper `watchApp("main.ts", "dist/dev")`.
 
 Bun watches local imports, including workspace source. A build error leaves the
 last working bundle running. On a successful build, GPUI Shell reloads the JS

@@ -85,12 +85,15 @@ to close a picker, then Escape again to return to the board.
 
 ## Package for macOS
 
-Run `bun run build` in `client/` to build the app into `dist/app`. GPUI Shell
-then wraps it with [the icon](client/icon.png) into `dist/bundle/Orbit.app`, and
-`hdiutil` packs that into `dist/Orbit.dmg` with an Applications shortcut. The
-bundle holds no shell runtime: the first launch uses an installed GPUI Shell
-0.13 or downloads v0.13.0. The bundle is unsigned. Sign and notarize it before
-you share it. Pass `--no-bundle` to skip packaging.
+Run `bun run build` in `client/`. It runs the `bundle` task from
+`effect-gpui/build`: it builds the app into `dist/app`, wraps it with
+[the icon](client/icon.png) into `dist/bundle/Orbit.app`, then packs that into
+`dist/Orbit.dmg` with an Applications shortcut. The bundle holds no shell
+runtime: the first launch uses an installed GPUI Shell 0.13 or downloads
+v0.13.0. The bundle is unsigned. Sign and notarize it before you share it.
+
+The app is described once in [client/build.ts](client/build.ts). Run
+`bun build.ts --help` in `client/` for the other tasks.
 
 ## Test without opening the desktop app
 

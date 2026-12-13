@@ -46,6 +46,11 @@
       "types": "./dist/lib/build.d.ts",
       "bun": "./src/build.ts",
       "default": "./dist/lib/build.js"
+    },
+    "./cli": {
+      "types": "./dist/lib/cli.d.ts",
+      "bun": "./src/cli.ts",
+      "default": "./dist/lib/cli.js"
     }
   },
   "publishConfig": {

@@ -1,0 +1,64 @@
+---
+title: effect-gpui/cli
+description: A ready-made Effect CLI to build, run, check and package an app.
+---
+
+```ts
+import * as Cli from "effect-gpui/cli";
+```
+
+Turns an [app config](/docs/api/build#defineapp) into an
+[Effect CLI](https://effect.website) command. The library doesn't pick a
+platform: provide the layer for your runtime, such as `BunServices.layer` from
+`@effect/platform-bun` or `NodeServices.layer` from `@effect/platform-node`.
+The build itself still needs Bun.
+
+```ts title="build.ts"
+import { BunRuntime, BunServices } from "@effect/platform-bun";
+import { Effect } from "effect";
+import { defineApp } from "effect-gpui/build";
+import * as Cli from "effect-gpui/cli";
+
+const app = defineApp({
+  name: "Orbit",
+  entry: "main.ts",
+  fixtures: { fixture: "test/shell.ts" },
+  icon: "icon.png",
+});
+
+Cli.run(app, { version: "0.1.0" }).pipe(Effect.provide(BunServices.layer), BunRuntime.runMain);
+```
+
+## Subcommands
+
+| Command                                        | Does                                                    |
+| ---------------------------------------------- | ------------------------------------------------------- |
+| `bun build.ts build [--target <name>] [--hot]` | Builds `app` (default) or a fixture                     |
+| `bun build.ts dev`                             | Watches into `dist/dev` and runs the app, reloading     |
+| `bun build.ts start`                           | Builds the app and runs it once                         |
+| `bun build.ts check [--print-spec]`            | Builds and runs `gpui-shell check` on the app, fixtures |
+| `bun build.ts bundle`                          | Makes `<name>.app`, plus `<name>.dmg` on macOS          |
+
+Each one runs the matching task from [`effect-gpui/build`](/docs/api/build).
+`--help` lists every subcommand and flag.
+
+## command
+
+```ts
+function command(app: AppConfig): Command<...>;
+```
+
+Returns the command itself, named after the app. Use it to add your own
+subcommands or to run it with `Command.runWith` in tests.
+
+## run
+
+```ts
+function run(
+  app: AppConfig,
+  options?: { readonly version?: string },
+): Effect<void, CliError | BuildError | PlatformError, Command.Environment>;
+```
+
+Parses the process arguments and runs `command(app)`. `version` is printed by
+`--version`.
