@@ -1,0 +1,49 @@
+---
+title: Gpui
+description: Component definition, tags, styles and event types.
+---
+
+```ts
+import { Gpui } from "effect-gpui";
+```
+
+## component
+
+```ts
+const component: Component.Define<Gpui.Elements>;
+```
+
+Effect UI's `Component.withElements` bound to the GPUI vocabulary. See
+[Components](/docs/guides/components).
+
+## tags and vocabulary
+
+`Gpui.tags` holds the shorthand builders for `div`, `row`, `column`, `button`,
+`link`, `checkbox`, `switch`, `radio` and `toggle`. `Gpui.vocabulary` names them
+`Gpui` for Effect UI.
+
+## Element
+
+Builder returned by each tag. Besides the Effect UI container methods
+(`children`, `on`, `prop`, `attr`, `key`, …) it adds:
+
+| Method         | Description                                                           |
+| -------------- | --------------------------------------------------------------------- |
+| `style(style)` | Merge [style](/docs/guides/elements#styles) entries into the element. |
+| `dragRegion()` | Make a `div`, `row` or `column` the window's drag area.               |
+| `id(id)`       | Set the native element ID.                                            |
+
+## Types
+
+| Type               | Description                                                          |
+| ------------------ | -------------------------------------------------------------------- |
+| `Style`            | Typed subset of GPUI style methods.                                  |
+| `Tag`              | Union of built-in tag names.                                         |
+| `H<Msg>`           | Type of the `h` argument passed to `view`.                           |
+| `Host`             | Effect service holding the root `GpuiHost.Node`.                     |
+| `ClickEvent`       | `{ click_count, modifiers }`                                         |
+| `MouseButtonEvent` | `ClickEvent` plus `button`, `position`, `local_position?`, `bounds?` |
+| `MouseMoveEvent`   | `{ position, local_position, bounds, modifiers }`                    |
+| `KeyEvent`         | `{ key, keystroke, key_char?, modifiers, is_held? }`                 |
+| `Modifiers`        | `{ shift, control, alt, platform, function }`                        |
+| `Point`            | `{ x, y }`                                                           |

@@ -1,0 +1,15 @@
+{
+  "title": "effect-gpui",
+  "pages": [
+    "---Introduction---",
+    "index",
+    "getting-started",
+    "examples",
+    "---Guides---",
+    "...guides",
+    "---Reference---",
+    "...api",
+    "---Project---",
+    "contributing"
+  ]
+}

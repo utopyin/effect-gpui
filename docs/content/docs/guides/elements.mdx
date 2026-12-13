@@ -1,0 +1,89 @@
+---
+title: Elements and styling
+description: Layout tags, native controls, styles and stable identity.
+---
+
+## Tags
+
+| Tag                                             | Native builder                              |
+| ----------------------------------------------- | ------------------------------------------- |
+| `h.div`                                         | `div()` from `gpui-kit`                     |
+| `h.row`                                         | `h_flex()` from `gpui-base`                 |
+| `h.column`                                      | `v_flex()` from `gpui-base`                 |
+| `h.button`, `h.link`                            | Unstyled `Button` and `Link` from GPUI Base |
+| `h.checkbox`, `h.switch`, `h.radio`, `h.toggle` | Unstyled GPUI Base controls                 |
+
+Strings passed to `.children()` become text children.
+
+## Controls
+
+Set `.prop("checked", value)` on a checkbox, switch or radio, and
+`.prop("pressed", value)` on a toggle. Read the next boolean with `change`:
+
+```ts
+h.switch
+  .prop("checked", h.model.enabled)
+  .on("change", (checked) => Message.SetEnabled({ checked }));
+```
+
+## Styles
+
+`.style()` takes common GPUI method names. Calls merge, so you can build a base
+element and override it:
+
+```ts
+const button = h.button.style({ bg: "#383E53", rounded: 8, px: 18, py: 10 });
+
+button.style({ bg: "#6355D8" }).children("Save");
+```
+
+- A flag such as `items_center: true` calls the matching no-argument method.
+  `false` skips it.
+- Lengths accept numbers, `"12px"`, `"1rem"` and, where GPUI allows it, `"50%"`
+  or `"auto"`.
+- Colors are hex strings such as `"#6355D8"`.
+
+The typed keys cover sizing (`w`, `h`, `size`, `min_w`, `max_w`, `min_h`,
+`size_full`, `w_full`, `h_full`), spacing (`p*`, `m`, `mx`, `my`, `gap*`),
+flex (`flex_1`, `flex_none`, `flex_wrap`, `items_*`, `justify_*`), position
+(`absolute`, `inset_0`, `left`, `top`), overflow, borders, shadows, cursors,
+`opacity` and typography.
+
+### Typography
+
+Set `font_family`, `font_weight`, `text_size` and `line_height` on a container
+to share typography across its children. The font family must be available to
+the shell. A numeric line height is a multiplier. Use `"18px"` for a fixed height.
+
+### Other native methods
+
+Use `.prop(name, value)` for any single-argument native method and
+`.attr(name, value)` for a string argument:
+
+```ts
+h.button.attr("accessibility_label", "Increase");
+```
+
+Unknown method names throw `Unknown GPUI method: <name>` at render time.
+
+## Title bar
+
+Place a drag region at the very top of the window to make it movable. The
+platform handles dragging and title bar double-clicks.
+
+```ts
+h.column
+  .style({ size_full: true })
+  .children(h.row.dragRegion().style({ h: 40, flex_none: true }), content);
+```
+
+`dragRegion()` is only available on `div`, `row` and `column`. Keep buttons and
+other interactive controls outside that area.
+
+## Identity
+
+- Use `.key(key)` on reordered siblings so Effect UI moves nodes instead of
+  recreating them.
+- The host generates stable native IDs for retained nodes. Use `.id(name)` to
+  supply one, for example when a [custom factory](/docs/guides/custom-elements)
+  needs to recognize a specific element.

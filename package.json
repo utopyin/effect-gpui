@@ -6,7 +6,8 @@
   "workspaces": [
     ".",
     "examples/*",
-    "examples/board/*"
+    "examples/board/*",
+    "docs"
   ],
   "files": [
     "dist/lib",
@@ -45,6 +46,8 @@
     "board:test": "bun run --cwd examples/board test:headless",
     "board:check": "bun run --cwd examples/board check",
     "board:native": "bun run --cwd examples/board test:native",
+    "docs": "bun run --cwd docs dev",
+    "docs:build": "bun run --cwd docs build",
     "prepare": "effect-tsgo patch",
     "fix": "oxlint . --fix --disable-nested-config && oxfmt . --disable-nested-config",
     "check": "bun run check:lint && bun run check:types",

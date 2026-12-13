@@ -1,0 +1,62 @@
+---
+title: Hot reload
+description: Rebuild on save and keep window state.
+---
+
+`watchApp` bundles your entry, opens GPUI Shell with `--watch` and rebuilds on
+save:
+
+```ts title="build.ts"
+import { watchApp } from "effect-gpui/build";
+
+await watchApp("main.ts", "dist/dev");
+```
+
+Bun watches local imports, including workspace source. A build error leaves the
+last working bundle running. On a successful build, GPUI Shell reloads the JS
+runtime in the same window, and the adapter restores compatible state from the
+window's session storage. Closing the window ends the session.
+
+## What's restored
+
+- **Root model.** Checked against the new component's name and model schema. If
+  either changed incompatibly, the component starts from `init`.
+- **Serializable atoms.** Atoms created with `Atom.serializable` and a stable key.
+  Async results are skipped, so queries refetch and mutations aren't replayed.
+
+Child components mount fresh and init commands run again.
+
+## Controlling the saved model
+
+Use the component's `restore` function to drop transient state, or
+`restore: false` to always start fresh:
+
+```ts
+Gpui.component({
+  name: "TaskBoard",
+  model: Model,
+  // Never resume a drag or an in-flight request after a reload.
+  restore: (model) => ({ ...model, drag: null, pending: false }),
+  message: Message,
+});
+```
+
+## Native state
+
+The setup callback receives the restored model as its third argument. Use it to
+recreate native state, such as an input's text:
+
+```ts
+export default app(Board, {}, (send, cx, restored) => {
+  const title = InputState.new({ placeholder: "Issue title" });
+  if (restored?.editor) title.set_value(restored.editor.title);
+  // ...
+});
+```
+
+## Managing the shell yourself
+
+`watchBuild(entry, outdir)` rebuilds without launching the shell and returns a
+function that stops the watcher. Run `gpui-shell run <outdir> --watch`
+separately. One-shot `buildApp` builds omit hot reload unless you pass
+`{ hot: true }`.

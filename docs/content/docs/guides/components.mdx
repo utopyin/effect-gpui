@@ -1,0 +1,63 @@
+---
+title: Components
+description: Define Effect UI components with the GPUI element vocabulary.
+---
+
+`Gpui.component` is Effect UI's `Component.withElements` bound to the GPUI tag
+vocabulary. You describe a component's schemas first, then call `.make` with
+its behavior.
+
+```ts
+import { Schema } from "effect";
+import { UiSchema } from "effect/ui";
+import { Gpui } from "effect-gpui";
+
+const Message = UiSchema.TaggedEnum({ Add: { amount: Schema.Finite }, Reset: {} });
+
+const Counter = Gpui.component({
+  name: "Counter",
+  model: Schema.Finite,
+  message: Message,
+}).make({
+  init: () => 0,
+  update: ($, message) => (message._tag === "Reset" ? 0 : $.model + message.amount),
+  view: (h) =>
+    h.row
+      .style({ gap: 8 })
+      .children(
+        h.button.on("click", Message.Add({ amount: 1 })).children("+1"),
+        h.div.children(String(h.model)),
+      ),
+});
+```
+
+## Definition
+
+| Field     | Purpose                                                                                     |
+| --------- | ------------------------------------------------------------------------------------------- |
+| `name`    | Stable component name. Hot reload uses it to match saved state.                             |
+| `model`   | Schema of the component's local state.                                                      |
+| `message` | Schema of messages that `update` receives.                                                  |
+| `events`  | Optional schema of outputs. The root's outputs reach [`onEmit`](/docs/guides/lifetime).     |
+| `reads`   | Atoms the component subscribes to. See [State and atoms](/docs/guides/atoms).               |
+| `restore` | Optional function that trims the model before a hot reload saves it, or `false` to opt out. |
+
+## Behavior
+
+- `init(props)` returns the initial model.
+- `update($, message)` returns the next model. The `$` helper exposes the current
+  `model` and `reads`, and builds results with commands:
+  - `$.evolve({ ... })` updates part of the model,
+  - `$.run(effect)` runs an Effect, such as an atom write,
+  - `.emit(event)` sends an output to the parent or to `onEmit`.
+- `view(h)` returns an element tree. `h` exposes the GPUI tags (`h.div`,
+  `h.row`, `h.button`, …), `h.model` and `h.reads`.
+
+See the [Effect UI docs](https://ui.effect.website/)
+for the full component model. effect-gpui only supplies the element vocabulary
+and the renderer.
+
+## Mounting
+
+Default-export `app(Component, props)` from your shell entry module. See
+[Mounting and lifetime](/docs/guides/lifetime) for options.

@@ -1,0 +1,61 @@
+---
+title: Custom elements
+description: Register extra native controls or replace built-in tags.
+---
+
+Pass `elements` to `app` to register more controls. Reference them by name with
+`h.el`:
+
+```ts
+import { Button } from "gpui-component";
+
+// In the view:
+// h.el('action').prop('label', 'Save').on('click', Message.Save())
+
+export default app(Editor, {}, { elements: { action: (id) => Button.new(id) } });
+```
+
+A factory receives the node's native ID and must return a **fresh** builder on
+every call. The host rebuilds the whole native description each render, so
+don't cache builders.
+
+## Replacing a built-in tag
+
+`elements` also overrides the defaults (`div`, `row`, `column`, `button`, …).
+Check the `id` to attach native behavior to one element, such as focus tracking:
+
+```ts
+elements: {
+  column: (id) => {
+    const column = v_flex();
+    column.id(id);
+    if (id === 'workspace') column.track_focus(focus);
+    return column;
+  },
+},
+```
+
+Give that element an explicit ID with `.id('workspace')` in the view.
+
+## Retained native state
+
+Some controls, such as `Input` from `gpui-base`, need state that outlives a
+render. Create it once in the [setup callback](/docs/guides/lifetime#per-window-setup)
+and return a factory that wraps it:
+
+```ts
+export default app(Board, {}, (send) => {
+  const title = InputState.new({ placeholder: "Issue title" });
+  title.on("change", () => send(Message.Draft({ title: title.value() })));
+
+  return {
+    elements: { title: () => Input.new(title) },
+    onDispose: () => title.release(),
+  };
+});
+```
+
+## Events
+
+Custom events should follow the shell's `(payload, cx)` callback convention.
+The host calls `on_<name>` on the builder for each handler you attach.

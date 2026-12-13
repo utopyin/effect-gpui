@@ -1,0 +1,85 @@
+---
+title: GpuiHost
+description: Mount components and render native trees without the shell adapter.
+---
+
+```ts
+import { GpuiHost } from "effect-gpui";
+```
+
+Use `GpuiHost` to embed effect-gpui in your own view or to test components.
+`app()` is built on top of it.
+
+## mount
+
+```ts
+function mount(
+  component: Component,
+  props: Props,
+  options: {
+    readonly notify: () => void;
+    readonly registry?: AtomRegistry.AtomRegistry;
+    readonly onEmit?: (event: Events) => void;
+  },
+): Effect<{ root; registry; container: Node }, never, Scope>;
+```
+
+A scoped Effect. `notify` runs after each commit. Drive the component with
+`root.send(message)` or `root.setProps(props)`. Closing the scope unmounts the
+root and releases its subscriptions. A registry you pass in stays usable.
+
+```ts
+import { Effect } from "effect";
+
+const program = Effect.gen(function* () {
+  const { root, container } = yield* GpuiHost.mount(Counter, {}, { notify: () => {} });
+
+  root.send("Increment");
+  return container.children[0];
+}).pipe(Effect.scoped);
+```
+
+## render
+
+```ts
+function render(
+  container: Node,
+  factories: Factories,
+  beforeEvent?: () => void,
+): NativeElement | string;
+```
+
+Walks the retained tree and builds a fresh native element with `factories`. It
+applies attributes, props and `style` entries as method calls, and wires event
+handlers to `on_<name>`. Call it on every shell render. A container with
+several children is wrapped in a `div`.
+
+Throws `Unknown GPUI element` for a tag with no factory and
+`Unknown GPUI method` for a method the builder doesn't have.
+
+## Node
+
+```ts
+class Node {
+  parent: Node | undefined;
+  readonly children: Node[];
+  readonly attrs: Map<string, string>;
+  readonly props: Record<string, unknown>;
+  readonly tag: string;
+  readonly id: string;
+  text?: string;
+}
+```
+
+Persistent node that Effect UI updates in place. Refs and element mounts
+receive these objects. Native builders are valid only during one render.
+
+## Other exports
+
+| Export          | Description                                                  |
+| --------------- | ------------------------------------------------------------ |
+| `makeHost`      | Create the Effect UI renderer host behind `mount`.           |
+| `Factory`       | `(id: string) => NativeElement`                              |
+| `Factories`     | Map from tag name to factory. Must cover every built-in tag. |
+| `NativeElement` | Minimal builder interface: `child(child)`.                   |
+| `Options`       | Options accepted by `mount`.                                 |

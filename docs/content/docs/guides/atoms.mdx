@@ -1,0 +1,70 @@
+---
+title: State and atoms
+description: Read and write Effect atoms from components.
+---
+
+Component models hold state local to one component. For state shared across
+components, or fetched from elsewhere, use Effect atoms.
+
+## Sharing an atom
+
+Wrap an atom with `UiAtom.share` and list it in `reads`:
+
+```ts
+import { Schema } from "effect";
+import { Atom } from "effect/reactivity";
+import { UiAtom } from "effect/ui";
+
+const count = Atom.make(0);
+const Count = UiAtom.share(count, { name: "Count", schema: Schema.Finite });
+
+const Counter = Gpui.component({
+  name: "Counter",
+  model: Schema.Null,
+  message: Schema.Literal("Increment"),
+  reads: { count: Count },
+}).make({
+  init: () => null,
+  update: ($) => $.run(Count.set($.reads.count + 1)),
+  view: (h) => h.button.on("click", "Increment").children(String(h.reads.count)),
+});
+```
+
+The component re-renders when the atom changes. `$.run(Count.set(...))` writes
+it from `update`.
+
+## Reacting to changes
+
+A read can map changes to messages. The board uses this to track a mutation:
+
+```ts
+reads: {
+  write: {
+    provider: Write,
+    onChange: (result) =>
+      result.waiting || result._tag === 'Initial'
+        ? undefined
+        : result._tag === 'Success'
+          ? Message.Stored()
+          : Message.Failed(),
+  },
+},
+```
+
+## The registry
+
+Each `app()` view owns an `AtomRegistry`, disposed with the view. Pass
+`options.registry` to share one across views or with code outside the UI. A
+registry you supply stays usable after the view closes.
+
+## Surviving hot reload
+
+Mark local atoms with `Atom.serializable` and a stable key so
+[hot reload](/docs/guides/hot-reload) restores them:
+
+```ts
+const count = Atom.make(0).pipe(Atom.serializable({ key: "Count", schema: Schema.Finite }));
+```
+
+Async results are skipped, so queries fetch fresh data and mutations aren't
+replayed.

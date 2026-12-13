@@ -1,0 +1,57 @@
+---
+title: Mounting and lifetime
+description: Props, per-window setup, outputs and disposal.
+---
+
+`app(Component, props, options)` returns a GPUI Shell view class. Default-export
+it from the entry module. Pass plain initial props.
+
+## Options
+
+| Option      | Purpose                                                           |
+| ----------- | ----------------------------------------------------------------- |
+| `registry`  | Use this `AtomRegistry` instead of creating one per view.         |
+| `onEmit`    | Receive the root component's outputs (its `events` schema).       |
+| `elements`  | Add or replace [element factories](/docs/guides/custom-elements). |
+| `onDispose` | Cleanup to run when the view's scope closes.                      |
+
+## Per-window setup
+
+For per-window native state, pass a function as the third argument. It runs
+once during the shell view's `init` and returns the options above.
+
+```ts
+export default app(Board, {}, (send, cx, restored) => {
+  const focus = cx.focus_handle();
+
+  return {
+    onEmit: (target) => {
+      if (target._tag === "Workspace") focus.focus();
+    },
+    onDispose: () => focus.release(),
+  };
+});
+```
+
+| Argument   | Description                                                              |
+| ---------- | ------------------------------------------------------------------------ |
+| `send`     | Typed function that dispatches a message to the root component.          |
+| `cx`       | Shell context: `notify()`, `focus_handle()` and `timer.after(ms, run)`.  |
+| `restored` | Model restored by [hot reload](/docs/guides/hot-reload), or `undefined`. |
+
+## Disposal
+
+The shell's root view lives for the app's lifetime. Shell 0.13 exposes no
+automatic teardown callback. If you manage a view instance yourself, call
+`await view.dispose()` to close its scope. That unmounts the component, runs
+`onDispose` and disposes the registry if the view created it.
+
+## Shell workaround
+
+Shell 0.13's QuickJS can raise `invalid JIT helper state` on repeated input and
+asynchronous atom updates. The adapter clears stale exception state at callback
+boundaries before it calls application code. You don't need to do anything.
+
+## Without the shell
+
+For embedding or testing, use [`GpuiHost.mount`](/docs/api/gpui-host) directly.

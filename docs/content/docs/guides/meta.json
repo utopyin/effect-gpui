@@ -1,0 +1,12 @@
+{
+  "title": "Guides",
+  "pages": [
+    "components",
+    "elements",
+    "events",
+    "atoms",
+    "custom-elements",
+    "hot-reload",
+    "lifetime"
+  ]
+}

@@ -1,0 +1,62 @@
+---
+title: effect-gpui/shell
+description: Turn a component into a GPUI Shell view.
+---
+
+```ts
+import { app, type AppContext, type AppOptions, type AppView } from "effect-gpui/shell";
+```
+
+## app
+
+```ts
+function app<Props, Model, Msg, Events>(
+  component: Component,
+  props: Props,
+  setup?:
+    | AppOptions<Events>
+    | ((
+        send: (message: Msg) => void,
+        cx: AppContext,
+        restored: Model | undefined,
+      ) => AppOptions<Events>),
+): new () => AppView;
+```
+
+Returns a class that extends the shell's `View`. Default-export it from the
+shell entry module. See [Mounting and lifetime](/docs/guides/lifetime).
+
+## AppOptions
+
+```ts
+interface AppOptions<Events> {
+  readonly registry?: AtomRegistry.AtomRegistry;
+  readonly onEmit?: (event: Events) => void;
+  /** Additional shell factories for h.el(name), or replacements for built-in tags. */
+  readonly elements?: Readonly<Record<string, GpuiHost.Factory>>;
+  readonly onDispose?: () => void;
+}
+```
+
+## AppContext
+
+```ts
+interface AppContext {
+  notify(): void;
+  focus_handle(): { focus(): void; is_focused(): boolean; release(): boolean };
+  readonly timer: { after(ms: number, run: () => void): unknown };
+}
+```
+
+## AppView
+
+```ts
+interface AppView {
+  init(props: unknown, cx: AppContext): void;
+  render(): GpuiHost.NativeElement | string;
+  dispose(): Promise<void>;
+}
+```
+
+The shell calls `init` and `render`. Call `dispose` yourself only when you
+manage the view instance.

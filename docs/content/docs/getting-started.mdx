@@ -1,0 +1,92 @@
+---
+title: Getting started
+description: Install effect-gpui, write a counter and run it in GPUI Shell.
+---
+
+## Install
+
+```npm
+npm i effect-gpui effect@~4.2.1
+npm i -D gpui-shell
+```
+
+effect-gpui bundles apps with Bun, so the build scripts below need
+[Bun](https://bun.sh) 1.4 or later.
+
+## Write an app
+
+Create `main.ts` with a default export for GPUI Shell. Use `UiAtom.share` from
+Effect UI to read or write an Effect atom.
+
+```ts title="main.ts"
+import { Schema } from "effect";
+import { Atom } from "effect/reactivity";
+import { UiAtom } from "effect/ui";
+import { Gpui } from "effect-gpui";
+import { app } from "effect-gpui/shell";
+
+const count = Atom.make(0).pipe(Atom.serializable({ key: "Count", schema: Schema.Finite }));
+const Count = UiAtom.share(count, { name: "Count", schema: Schema.Finite });
+
+const Counter = Gpui.component({
+  name: "Counter",
+  model: Schema.Null,
+  message: Schema.Literal("Increment"),
+  reads: { count: Count },
+}).make({
+  init: () => null,
+  update: ($) => $.run(Count.set($.reads.count + 1)),
+  view: (h) =>
+    h.column
+      .style({ size_full: true, items_center: true, justify_center: true })
+      .children(
+        h.button
+          .style({ px: 16, py: 10, rounded: 8, bg: "#6355D8", text_color: "#FFFFFF" })
+          .on("click", "Increment")
+          .children(`Count: ${h.reads.count}`),
+      ),
+});
+
+export default app(Counter, {});
+```
+
+## Build and run
+
+Add a build script that bundles once, or watches with `--watch`:
+
+```ts title="build.ts"
+import { buildApp, watchApp } from "effect-gpui/build";
+
+if (process.argv.includes("--watch")) await watchApp("main.ts", "dist/dev");
+else await buildApp("main.ts", "dist/app");
+```
+
+```sh
+bun build.ts               # one-shot bundle in dist/app
+bunx gpui-shell run ./dist/app
+
+bun build.ts --watch       # opens a window and reloads on save
+```
+
+The first shell invocation downloads the runtime. Set
+`GPUI_SHELL_VERSION=v0.13.0` to select the tested version.
+
+`buildApp` emits one ES module and leaves the shell's built-in imports external.
+It also gives Effect's service prototype a writable `toString` slot during
+bundling, so Effect can initialize under the shell's frozen built-ins without
+editing installed dependencies or requiring `--dev`.
+
+## Check without a window
+
+`gpui-shell check` loads the bundle in a hidden window and prints the resulting
+spec. It's handy in CI:
+
+```sh
+bun build.ts && bunx gpui-shell check ./dist/app --print-spec
+```
+
+## TypeScript
+
+The shell generates `gpui-kit.d.ts` in the app output directory. Include it in
+your TypeScript project when you import shell modules such as `gpui-kit` or
+`gpui-component` directly.

@@ -1,0 +1,69 @@
+---
+title: effect-gpui/build
+description: Bundle apps for the GPUI Shell sandbox with Bun.
+---
+
+```ts
+import { buildApp, watchApp, watchBuild, type BuildOptions } from "effect-gpui/build";
+```
+
+These functions use Bun APIs and must run under Bun.
+
+## buildApp
+
+```ts
+function buildApp(entry: string, outdir: string, options?: BuildOptions): Promise<BuildOutput>;
+```
+
+Bundles `entry` into `outdir/main.js` as a single browser-targeted ES module.
+
+- `gpui`, `gpui-kit`, `gpui-base`, `gpui-component`, `gpui-fps` and `gpui-shell`
+  stay external. The shell provides them.
+- The `production` export condition is enabled.
+- A Bun plugin gives Effect's service prototype a writable `toString` slot, so
+  Effect initializes under the shell's frozen `Object.prototype`.
+- With `hot: true`, each output is written to a temporary file and renamed, so
+  the shell never loads a partial bundle.
+
+## BuildOptions
+
+```ts
+interface BuildOptions {
+  /** Enable state restoration in a bundle run with gpui-shell --watch. */
+  readonly hot?: boolean;
+  /** Generate the app manifest and any assets before publishing the entry. */
+  readonly prepare?: () => Promise<void>;
+}
+```
+
+Use `prepare` to write files the shell needs next to `main.js`, such as icons.
+
+## watchBuild
+
+```ts
+function watchBuild(
+  entry: string,
+  outdir: string,
+  options?: Omit<BuildOptions, "hot">,
+): Promise<() => void>;
+```
+
+Builds with `hot: true`, then watches every local input from the bundle's
+metafile, including workspace packages and atomic editor saves. Files under
+`node_modules` aren't watched. Rebuilds are debounced and serialized. A failed
+rebuild logs the error and keeps the last bundle. Resolves to a function that
+stops the watcher.
+
+## watchApp
+
+```ts
+function watchApp(
+  entry: string,
+  outdir: string,
+  options?: Omit<BuildOptions, "hot">,
+): Promise<void>;
+```
+
+Runs `watchBuild`, then spawns `gpui-shell run <outdir> --watch` from the local
+`node_modules/.bin` or `PATH`. Resolves when the shell exits and sets
+`process.exitCode` to its exit code. `SIGINT` and `SIGTERM` stop the shell.

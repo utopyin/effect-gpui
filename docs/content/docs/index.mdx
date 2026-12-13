@@ -1,0 +1,40 @@
+---
+title: Introduction
+description: A native GPUI Shell renderer for Effect UI and Effect Atom.
+---
+
+effect-gpui builds native desktop views with [Effect UI](https://ui.effect.website/)
+and [GPUI Shell](https://gpui-kit.com/shell/). Effect handles components, keyed
+updates and atom subscriptions. The host keeps a tree of stable nodes and turns
+each committed update into a fresh native GPUI description.
+
+<Callout type="warn">
+  Effect UI is experimental. effect-gpui is tested with Effect 4.2.1, Bun 1.4.4 and GPUI Shell
+  0.13.0. The `effect` peer dependency stays within the 4.2 series.
+</Callout>
+
+## How it works
+
+1. You define components with `Gpui.component`. Each one has a model, a message
+   schema, an `update` function and a `view`.
+2. `app()` from `effect-gpui/shell` mounts the root component inside a GPUI Shell
+   view and owns an atom registry for it.
+3. Effect UI commits changes to a retained tree of `GpuiHost.Node` objects.
+4. On each shell render, `GpuiHost.render` walks that tree and creates fresh
+   native builders from `gpui-kit` and `gpui-base`.
+5. `buildApp` bundles the entry with Bun so it runs inside the shell's sandbox.
+
+## Package entry points
+
+| Import              | Contents                                                      |
+| ------------------- | ------------------------------------------------------------- |
+| `effect-gpui`       | `Gpui` (components, tags, event types) and `GpuiHost`         |
+| `effect-gpui/shell` | `app()`, which turns a component into a GPUI Shell view       |
+| `effect-gpui/build` | `buildApp`, `watchBuild` and `watchApp` for bundling with Bun |
+
+<Cards>
+  <Card title="Getting started" href="/docs/getting-started" />
+  <Card title="Examples" href="/docs/examples" />
+  <Card title="Components" href="/docs/guides/components" />
+  <Card title="API reference" href="/docs/api/shell" />
+</Cards>

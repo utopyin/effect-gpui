@@ -1,7 +1,7 @@
 import { defineConfig } from "oxlint";
 
 export default defineConfig({
-  ignorePatterns: ["**/dist", "**/.alchemy", "examples/board/database/migrations"],
+  ignorePatterns: ["**/dist", "**/.alchemy", "examples/board/database/migrations", "docs"],
   // Effect diagnostics run in the same checker as TypeScript via check:types.
   plugins: ["oxc", "typescript", "unicorn", "import"],
   jsPlugins: ["./scripts/lint/index.ts"],

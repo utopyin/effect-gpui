@@ -1,0 +1,41 @@
+---
+title: Contributing
+description: Develop, check and release effect-gpui.
+---
+
+Run `bun install` to install the tools and patch the workspace TypeScript
+compiler with `effect-tsgo`. Use `.ts` extensions for relative imports in
+source. Bun loads the source directly, and TypeScript rewrites the extensions to
+`.js` when emitting ESM into `dist/lib`.
+
+## Checks
+
+```sh
+bun run check          # Oxlint, Oxfmt and TypeScript with Effect diagnostics
+bun run test:lint      # custom lint rule tests
+bun test
+bun run build
+bun run example:check
+bun run board:check
+```
+
+`bun run fix` applies safe lint fixes and formats the workspace. Zed uses the
+same Effect language service and formats on save. See `.zed/settings.json`.
+
+## Docs
+
+This site lives in `docs/` and uses [Fumadocs](https://fumadocs.dev) on
+TanStack Start. Pages are MDX files in `docs/content/docs`.
+
+```sh
+bun run docs           # dev server on http://localhost:3000
+bun run docs:build
+```
+
+## Releases
+
+Run `bun run changeset` with each user-facing change. Review the plan with
+`bun run changeset status`. `bun run version-packages` consumes pending
+changesets, updates the changelog and refreshes the lockfile. Commit those
+changes, then run `bun run release` with npm credentials. It runs the checks and
+tests, builds the package and runs `changeset publish`.
