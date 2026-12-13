@@ -44,14 +44,14 @@ jobs:
       # With pending changesets, open or update the release pull request.
       # Once it's merged, publish the new version to npm and tag a GitHub release.
       - id: changesets
-        uses: changesets/action@v1
+        # v2 is the line that supports @changesets/cli v3. It reads published packages from
+        # the CHANGESETS_OUTPUT file, which bun run passes through to changeset publish.
+        uses: changesets/action@v2
         with:
-          version: bun run version-packages
-          publish: bun run publish-packages
-          title: "chore: release"
-          commit: "chore: release"
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          version-script: bun run version-packages
+          publish-script: bun run publish-packages
+          pr-title: "chore: release"
+          commit-message: "chore: release"
 
   # Releases created with GITHUB_TOKEN don't trigger other workflows, so deploy here.
   docs:
