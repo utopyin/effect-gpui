@@ -1,9 +1,16 @@
 name: Deploy docs
 
 on:
-  release:
-    types: [published]
-  workflow_call:
+  push:
+    branches: [main]
+    # Anything the docs site or its Alchemy stack is built from. The root
+    # package.json and bun.lock carry the docs workspace's dependencies.
+    paths:
+      - "docs/**"
+      - "alchemy.run.ts"
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/deploy-docs.yml"
   workflow_dispatch:
 
 concurrency:

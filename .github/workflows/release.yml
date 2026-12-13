@@ -19,8 +19,6 @@ jobs:
     runs-on: ubuntu-latest
     # npm's trusted publisher is bound to this environment, which only main can use.
     environment: npm
-    outputs:
-      published: ${{ steps.changesets.outputs.published }}
     steps:
       - uses: actions/checkout@v5
 
@@ -52,10 +50,3 @@ jobs:
           publish-script: bun run publish-packages
           pr-title: "chore: release"
           commit-message: "chore: release"
-
-  # Releases created with GITHUB_TOKEN don't trigger other workflows, so deploy here.
-  docs:
-    needs: release
-    if: needs.release.outputs.published == 'true'
-    uses: ./.github/workflows/deploy-docs.yml
-    secrets: inherit
