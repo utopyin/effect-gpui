@@ -1,6 +1,6 @@
 {
   "name": "effect-gpui",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A native GPUI Shell renderer for Effect UI and Effect Atom.",
   "keywords": [
     "desktop",

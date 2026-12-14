@@ -1,5 +1,11 @@
 # effect-gpui
 
+## 0.3.0
+
+### Minor Changes
+
+- f74e4f3: Allow apps to select a GPUI Shell executable with the `shell` option in `defineApp`.
+
 ## 0.2.0
 
 ### Minor Changes
