@@ -13,7 +13,7 @@ use std::{
 };
 
 use gpui_kit::{
-    AnyElement, AppContext as _, Bounds, ClickEvent, Context, ElementId, Entity, FocusHandle, InteractiveElement,
+    AnyElement, App, AppContext as _, Bounds, ClickEvent, Context, ElementId, Entity, FocusHandle, InteractiveElement,
     IntoElement, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, MouseButton, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Render, SharedString, StatefulInteractiveElement,
     Styled, Subscription, Window, WindowControlArea, canvas, div, img, svg,
@@ -26,6 +26,7 @@ use gpui_kit::{
 use serde_json::{Map, Value, json};
 
 use crate::{
+    gate::{self, Gate},
     protocol::{Commit, Event, NodeId, Record, Request},
     registry::{Custom, Emitter, Registry},
     runtime::Message,
@@ -43,6 +44,8 @@ pub struct EffectView {
     focus: HashMap<NodeId, FocusHandle>,
     /// Laid-out bounds of nodes with pointer handlers, for `local_position`.
     bounds: Rc<RefCell<HashMap<NodeId, Bounds<Pixels>>>>,
+    /// Holds keystrokes while the app answers a key press or click.
+    pub gate: Gate,
 }
 
 /// A native text input whose value the Model controls.
@@ -69,6 +72,7 @@ impl EffectView {
             inputs: HashMap::new(),
             focus: HashMap::new(),
             bounds: Rc::default(),
+            gate: Gate::default(),
         }
     }
 
@@ -159,6 +163,7 @@ impl EffectView {
                         name: name.into(),
                         payload,
                         rev,
+                        seq: None,
                     }));
                 };
                 match event {
@@ -215,12 +220,13 @@ impl EffectView {
 
         let element_id: ElementId = match record.string("id") {
             Some(name) => ElementId::Name(name.to_string().into()),
-            None => ElementId::Integer(id as u64),
+            None => ElementId::Integer(id),
         };
         let wiring = Wiring {
             node: id,
             events: self.events.clone(),
             bounds: self.bounds.clone(),
+            gate: self.gate.clone(),
         };
         let focus = if record.listens("key_down") || record.listens("key_up") || record.prop("tab_stop").is_some() {
             let handle = self.focus_handle(id, cx);
@@ -255,7 +261,11 @@ impl EffectView {
                 }
                 if record.listens("click") {
                     let wiring = wiring.clone();
-                    button = button.on_click(move |event, _, _| wiring.emit("click", click(event)));
+                    // Effect UI delivers an event to the innermost handler only.
+                    button = button.on_click(move |event, window, cx| {
+                        cx.stop_propagation();
+                        wiring.emit_held("click", click(event), window, cx)
+                    });
                 }
                 wiring.finish_with(button, &record, None, children, window, &["click"])
             }
@@ -269,7 +279,10 @@ impl EffectView {
                 }
                 if record.listens("click") {
                     let wiring = wiring.clone();
-                    link = link.on_activate(move |event, _, _| wiring.emit("click", click(event)));
+                    link = link.on_activate(move |event, window, cx| {
+                        cx.stop_propagation();
+                        wiring.emit_held("click", click(event), window, cx)
+                    });
                 }
                 wiring.finish_with(link, &record, None, children, window, &["click"])
             }
@@ -279,7 +292,8 @@ impl EffectView {
                     .disabled(record.flag("disabled"));
                 if record.listens("change") {
                     let wiring = wiring.clone();
-                    control = control.on_change(move |state, _, _, _| {
+                    control = control.on_change(move |state, _, _, cx| {
+                        cx.stop_propagation();
                         wiring.emit("change", Value::Bool(state == CheckboxState::Checked))
                     });
                 }
@@ -291,7 +305,10 @@ impl EffectView {
                     .disabled(record.flag("disabled"));
                 if record.listens("change") {
                     let wiring = wiring.clone();
-                    control = control.on_change(move |checked, _, _, _| wiring.emit("change", Value::Bool(checked)));
+                    control = control.on_change(move |checked, _, _, cx| {
+                        cx.stop_propagation();
+                        wiring.emit("change", Value::Bool(checked))
+                    });
                 }
                 wiring.finish_with(control, &record, None, children, window, &[])
             }
@@ -301,7 +318,10 @@ impl EffectView {
                     .disabled(record.flag("disabled"));
                 if record.listens("change") {
                     let wiring = wiring.clone();
-                    control = control.on_change(move |checked, _, _, _| wiring.emit("change", Value::Bool(checked)));
+                    control = control.on_change(move |checked, _, _, cx| {
+                        cx.stop_propagation();
+                        wiring.emit("change", Value::Bool(checked))
+                    });
                 }
                 wiring.finish_with(control, &record, None, children, window, &[])
             }
@@ -311,7 +331,10 @@ impl EffectView {
                     .disabled(record.flag("disabled"));
                 if record.listens("change") {
                     let wiring = wiring.clone();
-                    control = control.on_change(move |pressed, _, _, _| wiring.emit("change", Value::Bool(pressed)));
+                    control = control.on_change(move |pressed, _, _, cx| {
+                        cx.stop_propagation();
+                        wiring.emit("change", Value::Bool(pressed))
+                    });
                 }
                 wiring.finish_with(control, &record, None, children, window, &[])
             }
@@ -393,15 +416,29 @@ struct Wiring {
     node: NodeId,
     events: Sender<Message>,
     bounds: Rc<RefCell<HashMap<NodeId, Bounds<Pixels>>>>,
+    gate: Gate,
 }
 
 impl Wiring {
     fn emit(&self, name: &str, payload: Value) {
+        self.send(name, payload, None);
+    }
+
+    /// Sends a key press or click, and holds the keys typed after it until
+    /// the app has answered, so they reach whatever the answer focuses.
+    fn emit_held(&self, name: &str, payload: Value, window: &mut Window, cx: &mut App) {
+        let seq = self.gate.borrow_mut().hold();
+        self.send(name, payload, Some(seq));
+        gate::release_later(&self.gate, window, cx);
+    }
+
+    fn send(&self, name: &str, payload: Value, seq: Option<u64>) {
         let _ = self.events.send(Message::Event(Event {
             node: self.node,
             name: name.into(),
             payload,
             rev: None,
+            seq,
         }));
     }
 
@@ -412,9 +449,9 @@ impl Wiring {
         let mut element = element;
         if record.listens("click") {
             let wiring = self.clone();
-            element = element.on_click(move |event, _, cx| {
+            element = element.on_click(move |event, window, cx| {
                 cx.stop_propagation();
-                wiring.emit("click", click(event));
+                wiring.emit_held("click", click(event), window, cx);
             });
         }
         self.finish_with(element, record, focus, children, window, &[])
@@ -459,22 +496,22 @@ impl Wiring {
         let pointer = record.listens("mouse_down") || record.listens("mouse_up") || record.listens("mouse_move");
         if record.listens("mouse_down") {
             let wiring = self.clone();
-            element = element.on_mouse_down(MouseButton::Left, move |event: &MouseDownEvent, _, cx| {
+            element = element.on_mouse_down(MouseButton::Left, move |event: &MouseDownEvent, window, cx| {
                 cx.stop_propagation();
                 let mut payload = wiring.pointer(event.position, &event.modifiers);
                 payload.insert("button".into(), json!("left"));
                 payload.insert("click_count".into(), json!(event.click_count));
-                wiring.emit("mouse_down", Value::Object(payload));
+                wiring.emit_held("mouse_down", Value::Object(payload), window, cx);
             });
         }
         if record.listens("mouse_up") {
             let wiring = self.clone();
-            element = element.on_mouse_up(MouseButton::Left, move |event: &MouseUpEvent, _, cx| {
+            element = element.on_mouse_up(MouseButton::Left, move |event: &MouseUpEvent, window, cx| {
                 cx.stop_propagation();
                 let mut payload = wiring.pointer(event.position, &event.modifiers);
                 payload.insert("button".into(), json!("left"));
                 payload.insert("click_count".into(), json!(event.click_count));
-                wiring.emit("mouse_up", Value::Object(payload));
+                wiring.emit_held("mouse_up", Value::Object(payload), window, cx);
             });
         }
         if record.listens("mouse_move") {
@@ -509,7 +546,7 @@ impl Wiring {
                     return;
                 }
                 cx.stop_propagation();
-                wiring.emit("key_down", key(&event.keystroke, event.is_held));
+                wiring.emit_held("key_down", key(&event.keystroke, event.is_held), window, cx);
             });
         }
         if record.listens("key_up") {

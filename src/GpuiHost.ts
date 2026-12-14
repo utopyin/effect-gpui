@@ -143,7 +143,9 @@ export function makeHost(onCommit: (commit: Commit) => void): Host {
   let focusing: string | undefined;
   let rootChanged = true;
   let first = true;
-  let nextId = 0;
+  // Each hot reload numbers nodes in a new range, so a native event for the
+  // previous tree can't reach a node of this one.
+  let nextId = (globalThis.__runtime?.session ?? 0) * 2 ** 32;
 
   const touch = (node: Node) => {
     if (node === container) rootChanged = true;
@@ -316,7 +318,15 @@ export function makeHost(onCommit: (commit: Commit) => void): Host {
       const node = live.get(event.node);
 
       if (!node || !contains(container, node)) return;
-      if (event.rev !== undefined) node.rev = event.rev;
+
+      if (event.rev !== undefined) {
+        node.rev = event.rev;
+        // Effect UI doesn't patch an edit the Model didn't follow. Send the
+        // record again after the event's flush, a microtask away, so the
+        // native input returns to the Model's value.
+        touch(node);
+        setTimeout(commit, 0);
+      }
 
       const events = node.events;
 

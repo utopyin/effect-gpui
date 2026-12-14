@@ -181,7 +181,9 @@ export interface AppConfig {
   readonly assets?: Dynamic<Readonly<Record<string, string | Uint8Array>>>;
   /**
    * The effect-gpui-host executable, for a host you built with your own
-   * native elements. Defaults to the prebuilt host for this platform.
+   * native elements. Otherwise `EFFECT_GPUI_HOST`, the installed
+   * `@effect-gpui/host-<platform>-<arch>` package, a host built in this
+   * repository, then `effect-gpui-host` on `PATH`.
    */
   readonly host?: string;
   /** A square PNG used as the `.app` icon. */
@@ -349,7 +351,7 @@ export const check = Effect.fn("check")(function* (app: AppConfig, options: Chec
   }
 });
 
-const plist = (entries: Record<string, string>) =>
+const plist = (entries: Record<string, string | boolean>) =>
   [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
@@ -357,7 +359,7 @@ const plist = (entries: Record<string, string>) =>
     "<dict>",
     ...Object.entries(entries).flatMap(([key, value]) => [
       `  <key>${key}</key>`,
-      value === "true" ? "  <true/>" : `  <string>${escapeXml(value)}</string>`,
+      typeof value === "boolean" ? `  <${value}/>` : `  <string>${escapeXml(value)}</string>`,
     ]),
     "</dict>",
     "</plist>",
@@ -408,7 +410,8 @@ export const bundle = Effect.fn("bundle")(function* (app: AppConfig) {
   const config = hostConfig(app);
   const bundlePath = path.join(out, `${app.name}.app`);
   const contents = path.join(bundlePath, "Contents");
-  const executable = app.name.replace(/[^A-Za-z0-9 _.-]/g, "");
+  // A name with no ASCII letters or digits still needs an executable name.
+  const executable = app.name.replace(/[^A-Za-z0-9 _.-]/g, "").trim() || "effect-gpui-app";
   const host = hostBinary(app);
 
   if (!(yield* fs.exists(host))) {
@@ -423,7 +426,7 @@ export const bundle = Effect.fn("bundle")(function* (app: AppConfig) {
   yield* fs.copyFile(host, path.join(contents, "MacOS", executable));
   yield* fs.chmod(path.join(contents, "MacOS", executable), 0o755);
 
-  const info: Record<string, string> = {
+  const info: Record<string, string | boolean> = {
     CFBundleName: app.name,
     CFBundleDisplayName: app.name,
     CFBundleIdentifier: config.id,
@@ -433,8 +436,8 @@ export const bundle = Effect.fn("bundle")(function* (app: AppConfig) {
     CFBundlePackageType: "APPL",
     CFBundleInfoDictionaryVersion: "6.0",
     LSMinimumSystemVersion: "11.0",
-    NSHighResolutionCapable: "true",
-    ...(app.desktop?.activation === "accessory" && { LSUIElement: "true" }),
+    NSHighResolutionCapable: true,
+    ...(app.desktop?.activation === "accessory" && { LSUIElement: true }),
   };
 
   if (app.icon && process.platform === "darwin") {

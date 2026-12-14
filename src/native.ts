@@ -17,6 +17,8 @@ export interface Application {
 
 export interface Runtime {
   readonly native: true;
+  /** This runtime's number. Its node ids start at `session * 2 ** 32`. */
+  readonly session: number;
   /** A synchronous host call. Throws the host's error. */
   call(name: string, args?: unknown): any;
   /** An asynchronous host call. */

@@ -9,7 +9,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-pub type NodeId = u32;
+/// Unique across hot reloads: each runtime numbers from `session << 32`.
+pub type NodeId = u64;
 
 /// One Effect UI flush, sent by the adapter as JSON.
 #[derive(Debug, Default, Deserialize)]
@@ -87,4 +88,7 @@ pub struct Event {
     /// For controlled inputs: the revision this edit produced.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rev: Option<u64>,
+    /// Set when the window holds keystrokes until the app answers this event.
+    #[serde(skip)]
+    pub seq: Option<u64>,
 }

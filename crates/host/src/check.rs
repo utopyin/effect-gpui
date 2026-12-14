@@ -107,11 +107,17 @@ impl Tree {
         }
     }
 
-    /// The first node whose `accessibility_label` or `id` is `name`.
+    /// The first node, depth first, whose `accessibility_label` or `id` is `name`.
     pub fn find(&self, name: &str) -> Option<&Record> {
-        self.nodes.values().find(|record| {
-            record.string("accessibility_label") == Some(name) || record.string("id") == Some(name)
-        })
+        self.root.iter().find_map(|id| self.find_in(*id, name))
+    }
+
+    fn find_in(&self, id: NodeId, name: &str) -> Option<&Record> {
+        let record = self.nodes.get(&id)?;
+        if record.string("accessibility_label") == Some(name) || record.string("id") == Some(name) {
+            return Some(record);
+        }
+        record.children.iter().find_map(|child| self.find_in(*child, name))
     }
 }
 
@@ -198,6 +204,7 @@ impl Headless {
             name: event.into(),
             payload,
             rev: None,
+            seq: None,
         }));
         Ok(())
     }

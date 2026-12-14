@@ -12,6 +12,7 @@
 pub mod app;
 pub mod check;
 pub mod config;
+pub mod gate;
 pub mod protocol;
 pub mod registry;
 pub mod runtime;
