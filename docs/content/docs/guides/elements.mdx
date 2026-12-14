@@ -1,30 +1,73 @@
 ---
 title: Elements and styling
-description: Layout tags, native controls, styles and stable identity.
+description: Layout tags, native controls, inputs, styles and stable identity.
 ---
 
 ## Tags
 
-| Tag                                             | Native builder                              |
-| ----------------------------------------------- | ------------------------------------------- |
-| `h.div`                                         | `div()` from `gpui-kit`                     |
-| `h.row`                                         | `h_flex()` from `gpui-base`                 |
-| `h.column`                                      | `v_flex()` from `gpui-base`                 |
-| `h.button`, `h.link`                            | Unstyled `Button` and `Link` from GPUI Base |
-| `h.checkbox`, `h.switch`, `h.radio`, `h.toggle` | Unstyled GPUI Base controls                 |
+| Tag                                             | Native element                                   |
+| ----------------------------------------------- | ------------------------------------------------ |
+| `h.div`                                         | A GPUI `div`                                     |
+| `h.row`                                         | A flex row with items centered                   |
+| `h.column`                                      | A flex column                                    |
+| `h.button`, `h.link`                            | Unstyled `Button` and `Link` from GPUI Base      |
+| `h.checkbox`, `h.switch`, `h.radio`, `h.toggle` | Unstyled GPUI Base controls                      |
+| `h.input`                                       | A single-line text input                         |
+| `h.svg`                                         | An SVG asset from the app folder                 |
+| `h.img`                                         | An image from the app folder or a URL            |
+| `h.el(tag)`                                     | A [native element](/docs/guides/custom-elements) |
 
 Strings passed to `.children()` become text children.
 
 ## Controls
 
-Set `.prop("checked", value)` on a checkbox, switch or radio, and
-`.prop("pressed", value)` on a toggle. Read the next boolean with `change`:
+Set `.checked(value)` on a checkbox, switch, radio or toggle. Read the next
+boolean with `change`:
 
 ```ts
-h.switch
-  .prop("checked", h.model.enabled)
-  .on("change", (checked) => Message.SetEnabled({ checked }));
+h.switch.checked(h.model.enabled).on("change", (checked) => Message.SetEnabled({ checked }));
 ```
+
+The model controls the state. If `update` ignores `change`, the control keeps
+showing the model's value. `.disabled(true)` disables a control, a button or a
+link. `.href(url)` gives a link its URL.
+
+## Inputs
+
+An input is controlled too. Give it the model's text with `.value(...)` and
+store each edit from `change`:
+
+```ts
+h.input
+  .id("title")
+  .label("Issue title")
+  .placeholder("Issue title")
+  .value(h.model.title)
+  .on("change", (title) => Message.Draft({ title }))
+  .on("submit", Message.Submit());
+```
+
+| Event    | Payload  | When                          |
+| -------- | -------- | ----------------------------- |
+| `change` | `string` | After each edit, the new text |
+| `submit` | `null`   | Enter                         |
+| `focus`  | `null`   | The input got the keyboard    |
+| `blur`   | `null`   | The input lost the keyboard   |
+
+The input applies each edit at once, so typing never waits for JavaScript. A
+value that answers an older edit is ignored, because a newer `change` is on
+its way. A value the model sets on its own, such as clearing the field after
+a submit, replaces the text.
+
+## Images and icons
+
+```ts
+h.svg.path("icons/plus.svg").style({ size: 16, text_color: "#ABB2CE" });
+h.img.src("https://example.com/avatar.png").style({ size: 32, rounded_full: true });
+```
+
+Paths are relative to the app's output folder. Write icons there with
+[`assets`](/docs/api/build#defineapp). An SVG is drawn in `text_color`.
 
 ## Styles
 
@@ -39,32 +82,56 @@ button.style({ bg: "#6355D8" }).children("Save");
 
 - A flag such as `items_center: true` calls the matching no-argument method.
   `false` skips it.
-- Lengths accept numbers, `"12px"`, `"1rem"` and, where GPUI allows it, `"50%"`
-  or `"auto"`.
-- Colors are hex strings such as `"#6355D8"`.
+- Lengths accept numbers in pixels, `"12px"`, `"1rem"` and, where GPUI allows
+  it, `"50%"` or `"auto"`.
+- Colors are hex strings: `"#RGB"`, `"#RRGGBB"` or `"#RRGGBBAA"`.
+- `bg` also takes a two-stop linear gradient. The angle is in degrees, and
+  180 runs top to bottom:
+
+```ts
+h.div.style({
+  bg: {
+    angle: 180,
+    stops: [
+      ["#FFFFFF00", 0],
+      ["#FFFFFF0D", 0.12],
+    ],
+  },
+});
+```
 
 The typed keys cover sizing (`w`, `h`, `size`, `min_w`, `max_w`, `min_h`,
-`size_full`, `w_full`, `h_full`), spacing (`p*`, `m`, `mx`, `my`, `gap*`),
-flex (`flex_1`, `flex_none`, `flex_wrap`, `items_*`, `justify_*`), position
-(`absolute`, `inset_0`, `left`, `top`), overflow, borders, shadows, cursors,
-`opacity` and typography.
+`max_h`, `size_full`, `w_full`, `h_full`), spacing (`p*`, `m*`, `gap*`),
+flex (`flex`, `flex_row`, `flex_col`, `flex_1`, `flex_none`, `flex_wrap`,
+`items_*`, `justify_*`), position (`absolute`, `relative`, `inset_0`, `top`,
+`right`, `bottom`, `left`), overflow, borders, shadows, cursors, `opacity` and
+typography. The host skips a key it doesn't know and logs it once.
+
+### State styles
+
+`hover`, `active` and `focusStyle` take the same keys and apply while the
+pointer is over the element, while it's pressed and while it has the
+keyboard:
+
+```ts
+h.button
+  .style({ bg: "#383E53" })
+  .hover({ bg: "#454C66" })
+  .active({ bg: "#2E3345" })
+  .focusStyle({ border: 1, border_color: "#6355D8" });
+```
 
 ### Typography
 
 Set `font_family`, `font_weight`, `text_size` and `line_height` on a container
-to share typography across its children. The font family must be available to
-the shell. A numeric line height is a multiplier. Use `"18px"` for a fixed height.
+to share typography across its children. The font family must be installed on
+the system. A numeric line height is a multiplier. Use `"18px"` for a fixed
+height.
 
-### Other native methods
+## Tooltips and labels
 
-Use `.prop(name, value)` for any single-argument native method and
-`.attr(name, value)` for a string argument:
-
-```ts
-h.button.attr("accessibility_label", "Increase");
-```
-
-Unknown method names throw `Unknown GPUI method: <name>` at render time.
+`.tooltip(text)` shows a tooltip on hover. `.label(text)` sets the name that
+assistive technology reads.
 
 ## Title bar
 
@@ -84,6 +151,6 @@ other interactive controls outside that area.
 
 - Use `.key(key)` on reordered siblings so Effect UI moves nodes instead of
   recreating them.
-- The host generates stable native IDs for retained nodes. Use `.id(name)` to
-  supply one, for example when a [custom factory](/docs/guides/custom-elements)
-  needs to recognize a specific element.
+- The host gives each node a stable native ID. Use `.id(name)` to name one, so
+  you can [focus it](/docs/guides/events#keyboard), find it in
+  `check --print-tree`, or keep a native element's state stable.

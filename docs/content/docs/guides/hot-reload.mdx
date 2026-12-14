@@ -3,8 +3,8 @@ title: Hot reload
 description: Rebuild on save and keep window state.
 ---
 
-The `dev` subcommand bundles your entry into `dist/dev`, opens GPUI Shell with
-`--watch` and rebuilds on save:
+The `dev` subcommand bundles your entry into `dist/dev`, runs
+`effect-gpui-host run --watch` on it and rebuilds on save:
 
 ```sh
 bun build.ts dev
@@ -15,9 +15,13 @@ script. Without the CLI, call `dev(app)` from `effect-gpui/build`, or the
 Promise helper `watchApp("main.ts", "dist/dev")`.
 
 Bun watches local imports, including workspace source. A build error leaves the
-last working bundle running. On a successful build, GPUI Shell reloads the JS
-runtime in the same window, and the adapter restores compatible state from the
-window's session storage. Closing the window ends the session.
+last working bundle running. A successful build replaces `main.js` in one
+step. The host sees the change, disposes the old JS runtime and starts a fresh
+one in the same window. The new app restores compatible state from session
+storage that the host process keeps. Quitting the app ends the session.
+
+If the new bundle throws while it starts, the window shows the error until the
+next successful reload.
 
 ## What's restored
 
@@ -26,7 +30,8 @@ window's session storage. Closing the window ends the session.
 - **Serializable atoms.** Atoms created with `Atom.serializable` and a stable key.
   Async results are skipped, so queries refetch and mutations aren't replayed.
 
-Child components mount fresh and init commands run again.
+Child components mount fresh and init commands run again. Native state, such
+as scroll positions and which element has the keyboard, starts over.
 
 ## Controlling the saved model
 
@@ -43,22 +48,25 @@ Gpui.component({
 });
 ```
 
-## Native state
+## Setup after a reload
 
-The setup callback receives the restored model as its third argument. Use it to
-recreate native state, such as an input's text:
+The setup callback receives the restored model as its second argument. Use it
+to skip work that should run once per launch, or to put the keyboard back:
 
 ```ts
-export default app(Board, {}, (send, cx, restored) => {
-  const title = InputState.new({ placeholder: "Issue title" });
-  if (restored?.editor) title.set_value(restored.editor.title);
-  // ...
+export default app(Board, {}, (send, restored, window) => {
+  // Maximize on launch, not on every reload.
+  if (!restored) Effect.runFork(Desktop.maximize);
+  // Put the keyboard back in an open draft.
+  if (restored?.editing) setTimeout(() => window.focus("title"), 0);
+
+  return {};
 });
 ```
 
-## Managing the shell yourself
+## Managing the host yourself
 
-`watchBuild(entry, outdir)` rebuilds without launching the shell and returns a
-function that stops the watcher. Run `gpui-shell run <outdir> --watch`
+`watchBuild(entry, outdir)` rebuilds without launching the host and returns a
+function that stops the watcher. Run `effect-gpui-host run <outdir> --watch`
 separately. One-shot `buildApp` builds omit hot reload unless you pass
 `{ hot: true }`.

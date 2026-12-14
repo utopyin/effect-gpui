@@ -19,25 +19,44 @@ Effect UI's `Component.withElements` bound to the GPUI vocabulary. See
 ## tags and vocabulary
 
 `Gpui.tags` holds the shorthand builders for `div`, `row`, `column`, `button`,
-`link`, `checkbox`, `switch`, `radio` and `toggle`. `Gpui.vocabulary` names them
-`Gpui` for Effect UI.
+`link`, `input`, `checkbox`, `switch`, `radio`, `toggle`, `svg` and `img`.
+`Gpui.vocabulary` names them `Gpui` for Effect UI. `h.el(tag)` reaches any
+other tag, such as a [native element](/docs/guides/custom-elements) your host
+registers.
 
 ## Element
 
 Builder returned by each tag. Besides the Effect UI container methods
 (`children`, `on`, `prop`, `attr`, `key`, …) it adds:
 
-| Method         | Description                                                           |
-| -------------- | --------------------------------------------------------------------- |
-| `style(style)` | Merge [style](/docs/guides/elements#styles) entries into the element. |
-| `dragRegion()` | Make a `div`, `row` or `column` the window's drag area.               |
-| `id(id)`       | Set the native element ID.                                            |
+| Method               | Description                                                           |
+| -------------------- | --------------------------------------------------------------------- |
+| `style(style)`       | Merge [style](/docs/guides/elements#styles) entries into the element. |
+| `hover(style)`       | Styles applied while the pointer is over the element.                 |
+| `active(style)`      | Styles applied while the element is pressed.                          |
+| `focusStyle(style)`  | Styles applied while the element has the keyboard.                    |
+| `focused(focused)`   | Give the element the keyboard each time `focused` turns `true`.       |
+| `tabStop(tabStop)`   | Whether Tab stops on the element.                                     |
+| `keys(filter)`       | The keystrokes this element's key handlers take. See `KeyFilter`.     |
+| `disabled(disabled)` | Disable a control.                                                    |
+| `tooltip(text)`      | Show a tooltip on hover.                                              |
+| `label(label)`       | The name assistive technology reads.                                  |
+| `dragRegion()`       | Make a `div`, `row` or `column` the window's drag area.               |
+| `id(id)`             | A stable native ID. It also names the node in `check --print-tree`.   |
+| `checked(checked)`   | A checkbox, switch, radio or toggle's state. The model controls it.   |
+| `value(value)`       | An input's text. The model controls it.                               |
+| `placeholder(text)`  | An input's placeholder.                                               |
+| `path(path)`         | An `svg` asset's path, relative to the app folder: `icons/plus.svg`.  |
+| `src(src)`           | An `img` path in the app folder, or a URL.                            |
+| `href(href)`         | A `link`'s URL.                                                       |
 
 ## Types
 
 | Type               | Description                                                          |
 | ------------------ | -------------------------------------------------------------------- |
 | `Style`            | Typed subset of GPUI style methods.                                  |
+| `Gradient`         | `{ angle?, stops: [[color, position], [color, position]] }` for `bg` |
+| `KeyFilter`        | `{ keys?, own?, held? }`, lists of keys or keystrokes                |
 | `Tag`              | Union of built-in tag names.                                         |
 | `H<Msg>`           | Type of the `h` argument passed to `view`.                           |
 | `Host`             | Effect service holding the root `GpuiHost.Node`.                     |
@@ -47,3 +66,23 @@ Builder returned by each tag. Besides the Effect UI container methods
 | `KeyEvent`         | `{ key, keystroke, key_char?, modifiers, is_held? }`                 |
 | `Modifiers`        | `{ shift, control, alt, platform, function }`                        |
 | `Point`            | `{ x, y }`                                                           |
+
+## KeyFilter
+
+```ts
+interface KeyFilter {
+  readonly keys?: ReadonlyArray<string>;
+  readonly own?: ReadonlyArray<string>;
+  readonly held?: ReadonlyArray<string>;
+}
+```
+
+Entries are keys such as `"escape"` or keystrokes such as `"shift-tab"`.
+
+- `keys`: the keystrokes the handler takes. Every one when absent.
+- `own`: keys taken only while this element itself has the keyboard, not a
+  descendant.
+- `held`: keys still taken while they repeat. Every one when absent.
+
+The rest propagate, so a focused input inside the element keeps its typing and
+editing shortcuts.

@@ -1,29 +1,52 @@
 ---
 title: Getting started
-description: Install effect-gpui, write a counter and run it in GPUI Shell.
+description: Install effect-gpui, write a counter and run it in effect-gpui-host.
 ---
 
 ## Install
 
 ```npm
 npm i effect-gpui effect@~4.2.1
-npm i -D gpui-shell
+npm i -D @effect/platform-bun
 ```
 
 effect-gpui bundles apps with Bun, so the build scripts below need
 [Bun](https://bun.sh) 1.4 or later.
 
+## The host
+
+Apps run in effect-gpui-host, a native binary. It runs on macOS only for now.
+The prebuilt package, `@effect-gpui/host-darwin-arm64`, isn't published yet,
+so build the host from the repository. This needs rustup and Rust 1.100.1:
+
+```sh
+git clone https://github.com/utopyin/effect-gpui
+cd effect-gpui
+bun install
+bun run host     # crates/host/target/release/effect-gpui-host
+```
+
+Then point your app at it, either with `host` in
+[`defineApp`](/docs/api/build#defineapp) or with the `EFFECT_GPUI_HOST`
+environment variable:
+
+```sh
+export EFFECT_GPUI_HOST=/path/to/effect-gpui/crates/host/target/release/effect-gpui-host
+```
+
+Inside the repository, the examples find the local build on their own.
+
 ## Write an app
 
-Create `main.ts` with a default export for GPUI Shell. Use `UiAtom.share` from
-Effect UI to read or write an Effect atom.
+Create `main.ts` and default-export `app(...)`. Use `UiAtom.share` from Effect
+UI to read or write an Effect atom.
 
 ```ts title="main.ts"
 import { Schema } from "effect";
 import { Atom } from "effect/reactivity";
 import { UiAtom } from "effect/ui";
 import { Gpui } from "effect-gpui";
-import { app } from "effect-gpui/shell";
+import { app } from "effect-gpui/app";
 
 const count = Atom.make(0).pipe(Atom.serializable({ key: "Count", schema: Schema.Finite }));
 const Count = UiAtom.share(count, { name: "Count", schema: Schema.Finite });
@@ -55,10 +78,6 @@ export default app(Counter, {});
 Describe the app with `defineApp`, then run the ready-made CLI. It needs the
 standard Effect platform services, so provide the layer for your runtime:
 
-```sh
-bun add -d @effect/platform-bun gpui-shell
-```
-
 ```ts title="build.ts"
 import { BunRuntime, BunServices } from "@effect/platform-bun";
 import { Effect } from "effect";
@@ -74,30 +93,21 @@ Cli.run(app).pipe(Effect.provide(BunServices.layer), BunRuntime.runMain);
 bun build.ts build         # one-shot bundle in dist/app
 bun build.ts start         # build, then open the app
 bun build.ts dev           # opens a window and reloads on save
+bun build.ts bundle        # Counter.app and Counter.dmg
 bun build.ts --help        # every subcommand and flag
 ```
 
-The first shell invocation downloads the runtime. Set
-`GPUI_SHELL_VERSION=v0.13.0` to select the tested version.
-
-The build emits one ES module and leaves the shell's built-in imports external.
-It also gives Effect's service prototype a writable `toString` slot during
-bundling, so Effect can initialize under the shell's frozen built-ins without
-editing installed dependencies or requiring `--dev`.
+The build emits one ES module, `main.js`, and an `effect-gpui.json` with the
+app's name and window settings. The host reads both.
 
 ## Check without a window
 
-`gpui-shell check` loads the bundle in a hidden window and prints the resulting
-spec. It's handy in CI:
+`check` runs the bundle in the host without opening a window. It fails when
+the app throws or renders nothing, which makes it handy in CI:
 
 ```sh
-bun build.ts check --print-spec
+bun build.ts check --print-tree
 ```
 
-`check` also builds and checks every fixture in the app config.
-
-## TypeScript
-
-The shell generates `gpui-kit.d.ts` in the app output directory. Include it in
-your TypeScript project when you import shell modules such as `gpui-kit` or
-`gpui-component` directly.
+`--print-tree` prints the rendered node tree. `check` also builds and checks
+every fixture in the app config.

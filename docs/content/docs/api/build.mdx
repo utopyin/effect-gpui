@@ -1,6 +1,6 @@
 ---
 title: effect-gpui/build
-description: Bundle, run, check and package apps for GPUI Shell with Bun.
+description: Bundle, run, check and package apps for effect-gpui-host with Bun.
 ---
 
 ```ts
@@ -26,13 +26,27 @@ function defineApp<const A extends AppConfig>(app: A): A;
 
 interface AppConfig {
   readonly name: string;
+  readonly id?: string;
+  readonly version?: string;
   readonly entry: string;
   readonly outdir?: string;
   readonly fixtures?: Readonly<Record<string, string>>;
-  readonly manifest?: Dynamic<Manifest>;
   readonly assets?: Dynamic<Readonly<Record<string, string | Uint8Array>>>;
-  readonly shell?: string;
+  readonly host?: string;
   readonly icon?: string;
+  readonly desktop?: DesktopConfig;
+}
+
+interface DesktopConfig {
+  readonly activation?: "regular" | "accessory";
+  readonly window?: {
+    readonly kind?: "normal" | "panel";
+    readonly width?: number;
+    readonly height?: number;
+    readonly visible?: boolean;
+    readonly hideOnBlur?: boolean;
+    readonly background?: "opaque" | "transparent" | "blurred";
+  };
 }
 
 type Dynamic<A> = A | (() => A | PromiseLike<A>);
@@ -47,31 +61,55 @@ Describes an app once. Each target builds into its own folder under `outdir`
 | `dev`          | `entry`         | `<outdir>/dev`       |
 | a fixture name | `fixtures[...]` | `<outdir>/<fixture>` |
 
-- `name` is the display name. It's used for the manifest, `<name>.app` and
+- `name` is the display name: the window title, the menu, `<name>.app` and
   `<name>.dmg`.
-- `shell` selects the executable for `dev`, `start`, `check` and `bundle`. By default
-  the CLI looks for `gpui-shell` in the local `node_modules/.bin`, then on `PATH`.
+- `id` is the reverse-DNS bundle identifier. It defaults to
+  `local.effect-gpui.<name>`, lowercased with dashes. `version` defaults to
+  `0.0.0`.
 - `fixtures` are extra entries, such as a test view with sample data. `check`
   builds and checks each one.
-- `manifest` is written as `gpui-shell.json` next to `main.js`. The build fills
-  in `name` and `entry`, and `shell-version` defaults to `0.13.0`.
 - `assets` maps paths relative to the output folder to file contents, such as
-  `icons/home.svg`.
-- `manifest` and `assets` can be functions. They run again on every build,
+  `icons/home.svg`. It can be a function, which runs again on every build,
   including watch rebuilds. Files whose contents didn't change aren't
   rewritten.
+- `host` is the effect-gpui-host executable, for a host you built with your own
+  [native elements](/docs/guides/custom-elements).
 - `icon` is a square PNG for the `.app` bundle.
+- `desktop` sets what the host needs before the script runs. An `accessory`
+  activation hides the Dock icon. A `"panel"` window floats above other
+  windows, on every Space, without a title bar. `visible` defaults to `true`.
+  `hideOnBlur` hides the window when it loses the keyboard.
 
 ```ts
 const app = defineApp({
   name: "Orbit",
+  id: "local.effect-gpui.board",
+  version: "0.1.0",
   entry: "main.ts",
-  fixtures: { fixture: "test/shell.ts" },
+  fixtures: { fixture: "test/fixture.ts" },
   icon: "icon.png",
-  manifest: { id: "local.orbit", version: "0.1.0" },
   assets: () => ({ "icons/dot.svg": "<svg/>" }),
 });
 ```
+
+Each build writes `effect-gpui.json` next to `main.js`, with `name`, `id`,
+`version` and the `desktop` fields.
+
+## The host executable
+
+`dev`, `start`, `check` and `bundle` run effect-gpui-host. `hostBinary(app)`
+picks the first of:
+
+1. `app.host`;
+2. the `EFFECT_GPUI_HOST` environment variable;
+3. `@effect-gpui/host-<platform>-<arch>/bin/effect-gpui-host`, when that
+   package is installed;
+4. `crates/host/target/release` or `crates/host/target/debug` in this
+   repository;
+5. `effect-gpui-host` on `PATH`.
+
+The prebuilt package isn't published yet. See
+[Getting started](/docs/getting-started#the-host).
 
 ## build
 
@@ -82,8 +120,8 @@ function build(
 ): Effect<string, BuildError | PlatformError, FileSystem | Path>;
 ```
 
-Builds a target (default `app`) with its manifest and assets. Returns the
-output folder.
+Builds a target (default `app`) with its `effect-gpui.json` and assets.
+Returns the output folder.
 
 ## dev
 
@@ -91,9 +129,9 @@ output folder.
 function dev(app: AppConfig): Effect<void, BuildError | PlatformError, BuildServices>;
 ```
 
-Watches the app into `<outdir>/dev` and runs `gpui-shell run --watch` on it.
-Ends when the shell exits. Interrupting it, for example with Ctrl-C under
-`runMain`, stops the shell and the watcher.
+Watches the app into `<outdir>/dev` and runs `effect-gpui-host run --watch`
+on it. Ends when the host exits. Interrupting it, for example with
+Ctrl-C under `runMain`, stops the host and the watcher.
 
 ## start
 
@@ -101,18 +139,20 @@ Ends when the shell exits. Interrupting it, for example with Ctrl-C under
 function start(app: AppConfig): Effect<void, BuildError | PlatformError, BuildServices>;
 ```
 
-Builds the app, then runs it once with `gpui-shell run`.
+Builds the app, then runs it once with `effect-gpui-host run`.
 
 ## check
 
 ```ts
 function check(
   app: AppConfig,
-  options?: { readonly printSpec?: boolean },
+  options?: { readonly printTree?: boolean },
 ): Effect<void, BuildError | PlatformError, BuildServices>;
 ```
 
-Builds the app and every fixture, then runs `gpui-shell check` on each. It
+Builds the app and every fixture, then runs `effect-gpui-host check` on each.
+The host runs the bundle without a window and fails when the app throws or
+renders nothing. With `printTree`, it prints each target's node tree. It
 fails on the first target that doesn't pass.
 
 ## bundle
@@ -123,18 +163,20 @@ function bundle(
 ): Effect<{ app: string; dmg?: string }, BuildError | PlatformError, BuildServices>;
 ```
 
-Builds the app, then:
+Builds the app, then makes `<outdir>/bundle/<name>.app`:
 
-1. runs `gpui-shell bundle` to make an unsigned `<outdir>/bundle/<name>.app`;
-2. on macOS, packs it into `<outdir>/<name>.dmg` with an Applications shortcut,
-   using `hdiutil`.
+- the host executable in `Contents/MacOS`, named after the app;
+- the build in `Contents/Resources/app`;
+- an `Info.plist` with the name, `id` and `version`. An `accessory` app gets
+  `LSUIElement`;
+- with `icon`, an `AppIcon.icns` made with `sips` and `iconutil`.
 
-The `.app` holds no shell runtime. On first launch it uses an installed GPUI
-Shell or downloads the version from the manifest. Sign and notarize it before
-you distribute it.
+On macOS it then signs the `.app` ad hoc with `codesign` and packs it into
+`<outdir>/<name>.dmg` with an Applications shortcut, using `hdiutil`. Ad hoc
+signing only satisfies Gatekeeper on the Mac that built it. Sign and notarize
+the app before you distribute it.
 
 `BuildServices` above stands for `FileSystem | Path | ChildProcessSpawner`.
-Commands are looked up in the local `node_modules/.bin`, then on `PATH`.
 
 ## compile
 
@@ -146,17 +188,17 @@ function compile<E, R>(
 ): Effect<BuildOutput, BuildError | E, R>;
 ```
 
-Bundles `entry` into `outdir/main.js` as a single browser-targeted ES module.
+Bundles `entry` into `outdir/main.js` as a single browser-targeted ES module
+for effect-gpui-host.
 
-- `gpui`, `gpui-kit`, `gpui-base`, `gpui-component`, `gpui-fps` and `gpui-shell`
-  stay external. The shell provides them.
+- Without `hot`, it empties `outdir` first, so nothing stale reaches a bundle.
 - The `production` export condition is enabled.
-- A Bun plugin gives Effect's service prototype a writable `toString` slot, so
-  Effect initializes under the shell's frozen `Object.prototype`.
+- `hot: true` turns on [hot reload](/docs/guides/hot-reload) state restoration
+  in the bundle.
 - `prepare` runs after bundling, before the output is published. Use it to
-  write files the shell needs next to `main.js`.
+  write files the host needs next to `main.js`.
 - With `hot: true`, each output is written to a temporary file and renamed, so
-  the shell never loads a partial bundle.
+  the host never loads a partial bundle.
 
 ## watchCompile
 
@@ -200,9 +242,10 @@ function watchApp(
 - `buildApp` runs `compile`.
 - `watchBuild` runs `watchCompile` and resolves to a function that stops the
   watcher.
-- `watchApp` runs `watchBuild`, then `gpui-shell run <outdir> --watch`. It
-  resolves when the shell exits and sets `process.exitCode` to its exit code.
-  `SIGINT` and `SIGTERM` stop the shell.
+- `watchApp` runs `watchBuild`, then `effect-gpui-host run <outdir> --watch`.
+  It resolves when the host exits and sets `process.exitCode` to its exit code.
+  `SIGINT` and `SIGTERM` stop the host. It doesn't write `effect-gpui.json`,
+  so the window uses the host's defaults.
 
 ## BuildError
 
@@ -214,4 +257,4 @@ class BuildError {
 }
 ```
 
-A bundle, a `prepare` hook, the manifest, the assets or a shell command failed.
+A bundle, a `prepare` hook, the app config, the assets or a host command failed.

@@ -22,7 +22,7 @@ import * as Cli from "effect-gpui/cli";
 const app = defineApp({
   name: "Orbit",
   entry: "main.ts",
-  fixtures: { fixture: "test/shell.ts" },
+  fixtures: { fixture: "test/fixture.ts" },
   icon: "icon.png",
 });
 
@@ -31,13 +31,13 @@ Cli.run(app, { version: "0.1.0" }).pipe(Effect.provide(BunServices.layer), BunRu
 
 ## Subcommands
 
-| Command                                        | Does                                                    |
-| ---------------------------------------------- | ------------------------------------------------------- |
-| `bun build.ts build [--target <name>] [--hot]` | Builds `app` (default) or a fixture                     |
-| `bun build.ts dev`                             | Watches into `dist/dev` and runs the app, reloading     |
-| `bun build.ts start`                           | Builds the app and runs it once                         |
-| `bun build.ts check [--print-spec]`            | Builds and runs `gpui-shell check` on the app, fixtures |
-| `bun build.ts bundle`                          | Makes `<name>.app`, plus `<name>.dmg` on macOS          |
+| Command                                        | Does                                                  |
+| ---------------------------------------------- | ----------------------------------------------------- |
+| `bun build.ts build [--target <name>] [--hot]` | Builds `app` (default) or a fixture                   |
+| `bun build.ts dev`                             | Watches into `dist/dev` and runs the app, reloading   |
+| `bun build.ts start`                           | Builds the app and runs it once                       |
+| `bun build.ts check [--print-tree]`            | Builds the app and fixtures, runs each with no window |
+| `bun build.ts bundle`                          | Makes `<name>.app`, plus `<name>.dmg` on macOS        |
 
 Each one runs the matching task from [`effect-gpui/build`](/docs/api/build).
 `--help` lists every subcommand and flag.
@@ -62,3 +62,23 @@ function run(
 
 Parses the process arguments and runs `command(app)`. `version` is printed by
 `--version`.
+
+## effect-gpui-host
+
+The tasks above call the host's own command line. You can also run it
+directly on a build folder that holds `main.js`:
+
+| Command                                     | Does                                                         |
+| ------------------------------------------- | ------------------------------------------------------------ |
+| `effect-gpui-host run <dir>`                | Opens the app built into `<dir>`                             |
+| `effect-gpui-host run <dir> --watch`        | Same, and reloads when `main.js` changes                     |
+| `effect-gpui-host check <dir>`              | Runs the app without a window and fails if it fails          |
+| `effect-gpui-host check <dir> --print-tree` | Same, and prints the node tree with tags, ids, props, styles |
+| `effect-gpui-host --version`                | Prints the host version                                      |
+| `effect-gpui-host`                          | Runs the app packaged in `../Resources/app` next to itself   |
+
+`check` waits until the app goes quiet for 300 ms, up to 20 seconds. It fails
+when the app throws or renders nothing.
+
+Set `EFFECT_GPUI_HOST_DEBUG=1` to trace desktop operations and events, and
+`EFFECT_GPUI_TRACE=1` to print how long `check` took to settle.

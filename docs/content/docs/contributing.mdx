@@ -8,6 +8,24 @@ compiler with `effect-tsgo`. Use `.ts` extensions for relative imports in
 source. Bun loads the source directly, and TypeScript rewrites the extensions to
 `.js` when emitting ESM into `dist/lib`.
 
+## The host
+
+effect-gpui-host lives in `crates/host`. It needs rustup and Rust 1.100.1.
+
+```sh
+bun run host           # release build in crates/host/target/release
+bun run host:package   # also copy it into packages/host-darwin-arm64/bin
+cd crates/host && cargo +1.100.1 test
+```
+
+`packages/host-darwin-arm64` stays private until a macOS release job
+publishes it. Linux and Windows hosts don't exist yet.
+
+The host's JavaScript side is `crates/host/src/js`. `prelude.js` installs the
+Web APIs and the bridge that `src/native.ts` reads. `web.js` is adapted from
+[effect-rune](https://github.com/just-be-dev/effect-rune) under the MIT
+license in `LICENSE-effect-rune`.
+
 ## Checks
 
 ```sh

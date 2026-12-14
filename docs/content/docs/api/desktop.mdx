@@ -1,0 +1,70 @@
+---
+title: effect-gpui/desktop
+description: Window visibility, global shortcuts and window operations.
+---
+
+```ts
+import * as Desktop from "effect-gpui/desktop";
+```
+
+Each capability is a shared atom or an Effect. A component lists an atom in
+`reads`, maps its changes to messages with `onChange` and writes it with
+`$.run(Key.set(value))`. A capability is held while some component reads it.
+Outside effect-gpui-host, writing `Visible` or reading a `hotkey` throws an
+error that names the missing host.
+
+Fixed window choices, such as a panel window or hiding the Dock icon, go in
+[`defineApp({ desktop })`](/docs/api/build#defineapp), because the host needs
+them before the script runs.
+
+## Visible
+
+```ts
+const Visible: UiAtom.Shared<"Desktop.Visible", boolean>;
+```
+
+Whether the app window is on screen. Writing `true` brings it forward with the
+keyboard. Writing `false` hides it and returns focus to the previous app.
+Hiding on blur, set with `desktop.window.hideOnBlur`, updates it too.
+
+## hotkey
+
+```ts
+function hotkey(accelerator: string): UiAtom.Shared<`Desktop.Hotkey(${string})`, number>;
+```
+
+A system-wide shortcut, registered while any component reads it. Its value
+counts presses, so a reader's `onChange` runs once per press:
+
+```ts
+reads: {
+  toggle: { provider: Desktop.hotkey("ctrl+alt+cmd+KeyK"), onChange: () => "Toggle" },
+},
+```
+
+## Window operations
+
+```ts
+const maximize: Effect<void>;
+const toggleFullscreen: Effect<void>;
+const minimize: Effect<void>;
+const quit: Effect<void>;
+```
+
+`maximize` zooms the window to fill the screen, unless it already does. `quit`
+quits the app. Outside the host they do nothing.
+
+The same operations are Commands for `update`:
+
+| Command                    | Runs               |
+| -------------------------- | ------------------ |
+| `Desktop.Maximize`         | `maximize`         |
+| `Desktop.ToggleFullscreen` | `toggleFullscreen` |
+| `Desktop.Minimize`         | `minimize`         |
+| `Desktop.Quit`             | `quit`             |
+
+```ts
+update: ($, message) => $.run(Desktop.ToggleFullscreen.make()),
+```
+
+The [launcher example](/docs/examples#launcher) uses `Visible` and `hotkey`.

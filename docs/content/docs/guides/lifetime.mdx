@@ -3,55 +3,68 @@ title: Mounting and lifetime
 description: Props, per-window setup, outputs and disposal.
 ---
 
-`app(Component, props, options)` returns a GPUI Shell view class. Default-export
-it from the entry module. Pass plain initial props.
+`app(Component, props, setup)` from `effect-gpui/app` registers the window's
+root component. Default-export it from the entry module. Pass plain initial
+props.
 
 ## Options
 
-| Option      | Purpose                                                           |
-| ----------- | ----------------------------------------------------------------- |
-| `registry`  | Use this `AtomRegistry` instead of creating one per view.         |
-| `onEmit`    | Receive the root component's outputs (its `events` schema).       |
-| `elements`  | Add or replace [element factories](/docs/guides/custom-elements). |
-| `onDispose` | Cleanup to run when the view's scope closes.                      |
+| Option      | Purpose                                                     |
+| ----------- | ----------------------------------------------------------- |
+| `registry`  | Use this `AtomRegistry` instead of creating one per mount.  |
+| `onEmit`    | Receive the root component's outputs (its `events` schema). |
+| `onDispose` | Cleanup to run when the mount's scope closes.               |
 
 ## Per-window setup
 
-For per-window native state, pass a function as the third argument. It runs
-once during the shell view's `init` and returns the options above.
+Pass a function as the third argument to run code once per mount, before the
+first render. It returns the options above.
 
 ```ts
-export default app(Board, {}, (send, cx, restored) => {
-  const focus = cx.focus_handle();
+export default app(Board, {}, (send, restored, window) => {
+  const registry = AtomRegistry.make();
 
   return {
-    onEmit: (target) => {
-      if (target._tag === "Workspace") focus.focus();
-    },
-    onDispose: () => focus.release(),
+    registry,
+    onEmit: (target) => window.focus(target._tag === "Title" ? "title" : "workspace"),
+    onDispose: () => registry.dispose(),
   };
 });
 ```
 
-| Argument   | Description                                                              |
-| ---------- | ------------------------------------------------------------------------ |
-| `send`     | Typed function that dispatches a message to the root component.          |
-| `cx`       | Shell context: `notify()`, `focus_handle()` and `timer.after(ms, run)`.  |
-| `restored` | Model restored by [hot reload](/docs/guides/hot-reload), or `undefined`. |
+| Argument   | Description                                                                                  |
+| ---------- | -------------------------------------------------------------------------------------------- |
+| `send`     | Typed function that dispatches a message to the root component.                              |
+| `restored` | Model restored by [hot reload](/docs/guides/hot-reload), or `undefined`.                     |
+| `window`   | `focus(id)` gives the keyboard to the element with that `.id(...)` after the pending render. |
+
+## The JS runtime
+
+The app runs in QuickJS on a thread of its own, never on the UI thread. It's
+an interpreter with no JIT. There is no DOM. The host provides:
+
+- `console`, `setTimeout`, `setInterval`, `setImmediate`, `queueMicrotask`
+  and `performance`;
+- `TextEncoder`, `TextDecoder`, `btoa` and `atob`;
+- `crypto.getRandomValues` and `crypto.randomUUID`;
+- `fetch`, `Headers` and `Response`, over the host's native HTTP client;
+- `URL`, `URLSearchParams`, `AbortController` and `AbortSignal`, adapted from
+  [effect-rune](https://github.com/just-be-dev/effect-rune) (MIT).
+
+Effect's `FetchHttpClient` works with this `fetch`. A single call into
+JavaScript, such as a handler, may run for 5 seconds before the host
+interrupts it. Starting the bundle may take 30 seconds.
 
 ## Disposal
 
-The shell's root view lives for the app's lifetime. Shell 0.13 exposes no
-automatic teardown callback. If you manage a view instance yourself, call
-`await view.dispose()` to close its scope. That unmounts the component, runs
-`onDispose` and disposes the registry if the view created it.
+The host disposes the app when it quits and before each hot reload. That
+closes the mount's scope: it unmounts the component, runs `onDispose` and
+disposes the registry if `app()` created it. A registry you pass in stays
+usable, so dispose it in `onDispose`.
 
-## Shell workaround
+Disposal gets 2 seconds before a reload or quit goes ahead anyway.
 
-Shell 0.13's QuickJS can raise `invalid JIT helper state` on repeated input and
-asynchronous atom updates. The adapter clears stale exception state at callback
-boundaries before it calls application code. You don't need to do anything.
+## Without a window
 
-## Without the shell
-
-For embedding or testing, use [`GpuiHost.mount`](/docs/api/gpui-host) directly.
+For tests, use [`GpuiHost.mount`](/docs/api/gpui-host) directly. To run the
+real bundle without a window, use `check`. See [the CLI](/docs/api/cli).

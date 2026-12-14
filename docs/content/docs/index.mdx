@@ -1,41 +1,45 @@
 ---
 title: Introduction
-description: A native GPUI Shell renderer for Effect UI and Effect Atom.
+description: Native desktop apps with Effect UI and Effect Atom, drawn by GPUI.
 ---
 
-effect-gpui builds native desktop views with [Effect UI](https://ui.effect.website/)
-and [GPUI Shell](https://gpui-kit.com/shell/). Effect handles components, keyed
-updates and atom subscriptions. The host keeps a tree of stable nodes and turns
-each committed update into a fresh native GPUI description.
+effect-gpui builds native desktop apps with [Effect UI](https://ui.effect.website/)
+and [GPUI](https://gpui.rs/). Your app runs in QuickJS inside
+effect-gpui-host, a Rust binary that draws it with GPUI. Effect handles
+components, keyed updates and atom subscriptions. The host turns each committed
+update into native GPUI elements.
 
 <Callout type="warn">
-  Effect UI is experimental. effect-gpui is tested with Effect 4.2.1, Bun 1.4.4 and GPUI Shell
-  0.13.0. The `effect` peer dependency stays within the 4.2 series.
+  Effect UI is experimental. effect-gpui is tested with Effect 4.2.1 and Bun 1.4.4. The `effect`
+  peer dependency stays within the 4.2 series. effect-gpui-host runs on macOS only for now.
 </Callout>
 
 ## How it works
 
 1. You define components with `Gpui.component`. Each one has a model, a message
    schema, an `update` function and a `view`.
-2. `app()` from `effect-gpui/shell` mounts the root component inside a GPUI Shell
-   view and owns an atom registry for it.
-3. Effect UI commits changes to a retained tree of `GpuiHost.Node` objects.
-4. On each shell render, `GpuiHost.render` walks that tree and creates fresh
-   native builders from `gpui-kit` and `gpui-base`.
-5. `effect-gpui/build` bundles the entry with Bun so it runs inside the shell's sandbox.
+2. `effect-gpui/build` bundles the entry with Bun into one `main.js`.
+3. effect-gpui-host evaluates that bundle in QuickJS on a thread of its own.
+   `app()` from `effect-gpui/app` mounts the root component there.
+4. At the end of each Effect UI flush, `GpuiHost` sends the records of the
+   nodes that changed to the UI thread as JSON.
+5. The UI thread keeps those records and builds GPUI elements from them each
+   frame. Native events go back to the JS thread as messages, so JavaScript
+   never runs on the UI thread.
 
 ## Package entry points
 
-| Import              | Contents                                                          |
-| ------------------- | ----------------------------------------------------------------- |
-| `effect-gpui`       | `Gpui` (components, tags, event types) and `GpuiHost`             |
-| `effect-gpui/shell` | `app()`, which turns a component into a GPUI Shell view           |
-| `effect-gpui/build` | `defineApp`, Effect build tasks and Promise helpers, run with Bun |
-| `effect-gpui/cli`   | An Effect CLI command with `build`, `dev`, `check` and `bundle`   |
+| Import                | Contents                                                          |
+| --------------------- | ----------------------------------------------------------------- |
+| `effect-gpui`         | `Gpui` (components, tags, event types) and `GpuiHost`             |
+| `effect-gpui/app`     | `app()`, which registers the window's root component              |
+| `effect-gpui/desktop` | Window visibility, global shortcuts and window operations         |
+| `effect-gpui/build`   | `defineApp`, Effect build tasks and Promise helpers, run with Bun |
+| `effect-gpui/cli`     | An Effect CLI with `build`, `dev`, `start`, `check` and `bundle`  |
 
 <Cards>
   <Card title="Getting started" href="/docs/getting-started" />
   <Card title="Examples" href="/docs/examples" />
   <Card title="Components" href="/docs/guides/components" />
-  <Card title="API reference" href="/docs/api/shell" />
+  <Card title="API reference" href="/docs/api/app" />
 </Cards>

@@ -6,8 +6,8 @@
 </p>
 
 <p align="center">
-  Native desktop apps with <a href="https://ui.effect.website/">Effect UI</a>
-  and <a href="https://gpui-kit.com/shell/">GPUI Shell</a>.
+  Native desktop apps with <a href="https://ui.effect.website/">Effect UI</a>,
+  drawn by <a href="https://gpui.rs/">GPUI</a>.
 </p>
 
 <p align="center">
@@ -17,26 +17,38 @@
 
 ---
 
-effect-gpui renders [Effect UI](https://ui.effect.website/)
-components as native GPUI views. Effect handles components, keyed updates and
-atom subscriptions. The host keeps a tree of stable nodes and turns each
-committed update into a fresh native GPUI description.
+effect-gpui renders [Effect UI](https://ui.effect.website/) components as
+native GPUI views. Your app runs in QuickJS inside effect-gpui-host, a Rust
+binary in [`crates/host`](crates/host). Effect handles components, keyed
+updates and atom subscriptions on a JS thread. Each committed update crosses
+to the UI thread as node records, and GPUI draws them.
 
 - **Effect components.** Typed models, messages and commands with `Gpui.component`.
-- **Effect Atom.** Share state across components and windows with `UiAtom.share`.
-- **Native controls.** Layout containers plus GPUI Base buttons, links, checkboxes, switches, radios and toggles. Register any other native element.
+- **Effect Atom.** Share state across components with `UiAtom.share`.
+- **Native controls.** Layout containers, controlled text inputs, SVG, images and GPUI Base buttons, links, checkboxes, switches, radios and toggles. Add your own native elements in Rust.
+- **Desktop integration.** Window visibility, global shortcuts, full screen and panel windows from `effect-gpui/desktop`.
 - **Hot reload.** Rebuild on save and keep the root model and serializable atoms.
 - **One-command builds.** Describe the app once, then build, run, check or package it as a macOS `.app` and `.dmg` from a ready-made Effect CLI.
 
 > [!WARNING]
-> Effect UI is experimental. effect-gpui is tested with Effect 4.2.1, Bun 1.4.4
-> and GPUI Shell 0.13.0. The `effect` peer dependency stays within the 4.2 series.
+> Effect UI is experimental. effect-gpui is tested with Effect 4.2.1 and Bun
+> 1.4.4. The `effect` peer dependency stays within the 4.2 series.
+> effect-gpui-host runs on macOS only for now.
 
 ## Install
 
 ```sh
 bun add effect-gpui effect@~4.2.1
-bun add -d gpui-shell @effect/platform-bun
+bun add -d @effect/platform-bun
+```
+
+The prebuilt host package isn't published yet. Clone this repository and
+build the host with rustup and Rust 1.100.1, then point `EFFECT_GPUI_HOST`, or
+`host` in `defineApp`, at the binary:
+
+```sh
+bun install
+bun run host   # crates/host/target/release/effect-gpui-host
 ```
 
 ## Quick start
@@ -47,7 +59,7 @@ import { Schema } from "effect";
 import { Atom } from "effect/reactivity";
 import { UiAtom } from "effect/ui";
 import { Gpui } from "effect-gpui";
-import { app } from "effect-gpui/shell";
+import { app } from "effect-gpui/app";
 
 const count = Atom.make(0).pipe(Atom.serializable({ key: "Count", schema: Schema.Finite }));
 const Count = UiAtom.share(count, { name: "Count", schema: Schema.Finite });
@@ -92,38 +104,40 @@ bun build.ts start   # one-shot build and run
 bun build.ts bundle  # Counter.app, plus Counter.dmg on macOS
 ```
 
-The first shell invocation downloads the runtime. Set `GPUI_SHELL_VERSION=v0.13.0`
-to pin the tested version.
+`bun build.ts check` runs the app in the host without a window, for CI.
 
 ## Examples
 
 <img src="examples/board/board.png" alt="Orbit issue board" width="720">
 
-| Application                                                                         | Open a window     | Hidden native check     |
-| ----------------------------------------------------------------------------------- | ----------------- | ----------------------- |
-| [Counter](examples/counter/main.ts) with a shared atom                              | `bun run example` | `bun run example:check` |
-| [Orbit issue board](examples/board/README.md) with Effect RPC, Drizzle and Postgres | `bun run board`   | `bun run board:check`   |
+| Application                                                                         | Open a window      | Check without a window  |
+| ----------------------------------------------------------------------------------- | ------------------ | ----------------------- |
+| [Counter](examples/counter/main.ts) with a shared atom                              | `bun run example`  | `bun run example:check` |
+| [Orbit issue board](examples/board/README.md) with Effect RPC, Drizzle and Postgres | `bun run board`    | `bun run board:check`   |
+| [Launcher](examples/launcher/README.md), a panel behind a global shortcut           | `bun run launcher` |                         |
 
-Run `bun install` at the repository root first. The board needs Docker. The
-checks use GPUI Shell's hidden window and need no database.
+Run `bun install` and `bun run host` at the repository root first. The board
+needs Docker. The checks need no window and no database.
 
 ## Documentation
 
 The docs live in [`docs/`](docs/content/docs) and cover components, elements and
-styling, events, atoms, custom elements, hot reload, mounting and the full API.
+styling, events, atoms, native elements, hot reload, mounting and the full API.
 Run them locally with `bun run docs`.
 
-| Entry point         | Contents                                                      |
-| ------------------- | ------------------------------------------------------------- |
-| `effect-gpui`       | `Gpui` (components, tags, event types) and `GpuiHost`         |
-| `effect-gpui/shell` | `app()`, which turns a component into a shell view            |
-| `effect-gpui/build` | `defineApp`, Effect build tasks and Promise helpers           |
-| `effect-gpui/cli`   | An Effect CLI with `build`, `dev`, `start`, `check`, `bundle` |
+| Entry point           | Contents                                                      |
+| --------------------- | ------------------------------------------------------------- |
+| `effect-gpui`         | `Gpui` (components, tags, event types) and `GpuiHost`         |
+| `effect-gpui/app`     | `app()`, which registers the window's root component          |
+| `effect-gpui/desktop` | Window visibility, global shortcuts and window operations     |
+| `effect-gpui/build`   | `defineApp`, Effect build tasks and Promise helpers           |
+| `effect-gpui/cli`     | An Effect CLI with `build`, `dev`, `start`, `check`, `bundle` |
 
 ## Development
 
 ```sh
 bun install          # install tools and patch TypeScript with effect-tsgo
+bun run host         # build effect-gpui-host with Rust 1.100.1
 bun run check        # Oxlint, Oxfmt and type checks with Effect diagnostics
 bun test
 bun run build
