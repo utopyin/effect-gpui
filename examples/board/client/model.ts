@@ -26,7 +26,7 @@ const Editor = Schema.Struct({
 });
 
 export const views = ["All issues", "Open", "Completed"] as const;
-const Filter = Schema.Literals([...views, ...labels]);
+export const Filter = Schema.Literals([...views, ...labels]);
 
 export type Filter = typeof Filter.Type;
 
@@ -67,7 +67,6 @@ export const Model = Schema.Struct({
   selected: Schema.NullOr(Schema.Int),
   list: Schema.Boolean,
   sidebar: Schema.Boolean,
-  favorite: Schema.Boolean,
   filter: Filter,
   byPriority: Schema.Boolean,
   help: Schema.Boolean,
@@ -83,12 +82,19 @@ export const Focus = UiSchema.TaggedEnum({
   Title: { value: Schema.optional(Schema.String) },
 });
 
+export const navigation = {
+  New: { stage: Stage },
+  Layout: { list: Schema.Boolean },
+  Filter: { filter: Filter },
+  Help: {},
+};
+
 export const Message = UiSchema.TaggedEnum({
+  ...navigation,
   Press,
   Drag: { position: Point, over: Schema.NullOr(Target) },
   Drop: { target: Schema.NullOr(Target) },
   CancelDrag: {},
-  New: { stage: Stage },
   Edit: { id: Schema.Int },
   Draft: { title: Schema.String },
   Stage: { stage: Stage },
@@ -103,12 +109,9 @@ export const Message = UiSchema.TaggedEnum({
   Review: {},
   Dismiss: {},
   Reload: {},
-  Layout: { list: Schema.Boolean },
   Sidebar: {},
   Favorite: {},
-  Filter: { filter: Filter },
   Sort: {},
-  Help: {},
   Key: { key: Schema.String },
 });
 

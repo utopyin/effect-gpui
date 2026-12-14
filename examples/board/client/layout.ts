@@ -2,7 +2,6 @@ import type { Atom } from "effect/reactivity";
 import type { Gpui } from "effect-gpui";
 import { labels, priorities, stages, type Task } from "../rpc.ts";
 import type { listTasks } from "./atoms.ts";
-import type { Icon } from "./icons.ts";
 import {
   Message,
   type State,
@@ -14,120 +13,39 @@ import {
   views,
   visibleIssues,
 } from "./model.ts";
+import { Sidebar, sidebarWidth, viewIcons } from "./sidebar.ts";
+import {
+  panel,
+  dialogEdge,
+  priority,
+  primary,
+  stageName,
+  status,
+  focused,
+  hover,
+  backdrop,
+  cap,
+  chrome,
+  code,
+  control,
+  dialog,
+  dim,
+  divider,
+  edge,
+  faint,
+  family,
+  gold,
+  hairline,
+  icon,
+  ink,
+  label,
+  surface,
+  tool,
+  type,
+  violet,
+} from "./ui.ts";
 
 type H = Gpui.H<typeof Message.Type>;
-type Color = `#${string}`;
-const chrome = "#0B0B0D";
-const surface = "#131315";
-const panel = "#1B1B1D";
-const hairline = 0.5;
-const divider = "#FFFFFF06";
-const edge = "#FFFFFF0A";
-const dialogEdge = "#FFFFFF12";
-const ink = "#F2F2F4";
-const dim = "#A2A2A7";
-const faint = "#909096";
-const violet = "#A6ACFB";
-const gold = "#E8B800";
-const status = { Backlog: "#B5B5BB", Active: "#FFCD00", Done: "#6974E9" } as const;
-
-const dots = {
-  Feature: "#AB91EE",
-  Improvement: "#67A5E8",
-  Design: "#EB92BE",
-  Bug: "#E76C67",
-} as const;
-
-const family =
-  globalThis.process?.platform === "linux"
-    ? "Inter"
-    : globalThis.process?.platform === "win32"
-      ? "Segoe UI"
-      : ".SystemUIFont";
-
-const type = {
-  caption: { text_size: 13, line_height: "17px", font_weight: 400 },
-  body: { text_size: 14, line_height: "18px", font_weight: 400 },
-  title: { text_size: 14, line_height: "18px", font_weight: 450 },
-  heading: { text_size: 14, line_height: "19px", font_weight: 500 },
-} as const;
-
-const code = (id: number) => (id < 0 ? "Creating…" : `ENG-${id}`);
-
-const hover = (el: { bg(color: string): void }) => {
-  el.bg("#232326");
-};
-
-const focused = (el: { bg(color: string): void }) => {
-  el.bg("#383750");
-};
-
-const primaryHover = (el: { bg(color: string): void }) => {
-  el.bg("#776FEC");
-};
-
-function icon(h: H, name: Icon, color: Color = dim, size = 16) {
-  return h.el(name).prop("style", { size, text_color: color, flex_none: true });
-}
-
-function label(h: H, name: Task["label"]) {
-  return h.row
-    .style({ items_center: true, gap: 5, ...type.caption, text_color: "#C2C2C9" })
-    .children(h.div.style({ size: 6, rounded: 3, bg: dots[name] }), name);
-}
-
-function priority(h: H, value: Task["priority"]) {
-  return icon(h, value, value === "Urgent" ? "#FA9161" : dim, 15);
-}
-
-function cap(h: H, key: string) {
-  return h.div
-    .style({
-      px: 5,
-      py: 1,
-      border: hairline,
-      rounded: 4,
-      border_color: dialogEdge,
-      text_size: 11,
-      text_color: "#B6B7C1",
-    })
-    .children(key);
-}
-
-function control(h: H, name: string, message: typeof Message.Type, disabled = false) {
-  return h.button
-    .attr("accessibility_label", name)
-    .prop("disabled", disabled)
-    .prop("tab_stop", !disabled)
-    .prop("focus", focused)
-    .prop("hover", hover)
-    .on("click", message)
-    .style({
-      h: 27,
-      px: 8,
-      gap: 6,
-      items_center: true,
-      justify_center: true,
-      rounded: 6,
-      ...type.caption,
-      text_color: "#C9C9D0",
-      cursor_pointer: !disabled,
-      opacity: disabled ? 0.45 : 1,
-    });
-}
-
-function primary(h: H, name: string, message: typeof Message.Type, disabled: boolean) {
-  return control(h, name, message, disabled).prop("hover", primaryHover).style({
-    bg: "#665ED9",
-    text_color: "#FFFFFF",
-    px: 10,
-    font_weight: 500,
-    border: hairline,
-    border_color: "#746DE0",
-  });
-}
-
-const stageName = { Backlog: "Backlog", Active: "In Progress", Done: "Done" } as const;
 
 function issueId(h: H, task: Task, active: boolean) {
   return h.div
@@ -386,18 +304,6 @@ function issues(
     .children(groups);
 }
 
-function dialog(h: H, width: number) {
-  return h.column.style({
-    w: "94%",
-    max_w: width,
-    bg: panel,
-    border: hairline,
-    border_color: dialogEdge,
-    rounded: 12,
-    shadow_lg: true,
-  });
-}
-
 function editor(
   h: H,
   form: NonNullable<State["editor"]>,
@@ -548,36 +454,10 @@ function overlay(h: H, model: State) {
         )
       : editor(h, model.editor!, model.picker, model.saveError);
 
-  return h.column
-    .style({
-      absolute: true,
-      inset_0: true,
-      bg: "#05050899",
-      items_center: true,
-      justify_center: true,
-      pb: 54,
-    })
-    .children(content);
+  return backdrop(h).children(content);
 }
 
-const viewIcons = { "All issues": "layers", Open: "open", Completed: "closed" } as const;
-const sidebarWidth = { w: "22%", min_w: 211, max_w: 268, flex_none: true } as const;
-
-function tool(
-  h: H,
-  name: string,
-  glyph: Icon,
-  message: typeof Message.Type,
-  disabled: boolean,
-  color: Color = dim,
-) {
-  return control(h, name, message, disabled)
-    .prop("tooltip", name)
-    .style({ size: 30, h: 30, px: 0, rounded: 15 })
-    .children(icon(h, glyph, color));
-}
-
-function titlebar(h: H, model: State, locked: boolean) {
+function titlebar(h: H, sidebar: boolean, locked: boolean) {
   return h.row
     .dragRegion()
     .style({ flex_none: true, h: 44, items_center: true })
@@ -586,12 +466,12 @@ function titlebar(h: H, model: State, locked: boolean) {
         // Clear the macOS traffic lights. With the sidebar open, align the toggle
         // with the compose button at the right edge of the sidebar header.
         .style(
-          model.sidebar
+          sidebar
             ? { ...sidebarWidth, pl: 96, pr: 12, items_center: true }
             : { w: 128, pl: 96, items_center: true },
         )
         .children(
-          model.sidebar && h.div.style({ flex_1: true }),
+          sidebar && h.div.style({ flex_1: true }),
           tool(h, "Toggle sidebar", "sidebar", Message.Sidebar(), locked),
         ),
       h.row
@@ -612,108 +492,15 @@ function titlebar(h: H, model: State, locked: boolean) {
     );
 }
 
-function navigation(h: H, filter: Filter, list: boolean, favorite: boolean, locked: boolean) {
-  const all = Message.Filter({ filter: "All issues" });
-
-  const item = (
-    name: string,
-    action: typeof Message.Type,
-    glyph: ReturnType<typeof icon> | Gpui.Element<typeof Message.Type, never, "div">,
-    active = false,
-  ) =>
-    control(h, action._tag === "Filter" ? `Filter by ${name}` : name, action, locked)
-      .style({
-        w_full: true,
-        px: 9,
-        h: 31,
-        gap: 8,
-        bg: active ? "#1D1D20" : chrome,
-        ...type.body,
-        text_color: active ? ink : dim,
-      })
-      .children(glyph, name, h.div.style({ flex_1: true }));
-
-  const section = (name: string) =>
-    h.div
-      .style({
-        ...type.caption,
-        text_color: faint,
-        px: 9,
-        pt: 24,
-        pb: 7,
-      })
-      .children(name);
-
-  return h.row.style({ ...sidebarWidth, items_stretch: true }).children(
-    h.column.style({ w: 50, flex_none: true, items_center: true, gap: 7, pb: 6 }).children(
-      h.row.style({ h: 47, items_center: true }).children(
-        h.row
-          .style({
-            size: 28,
-            rounded: 8,
-            bg: "#5E57D6",
-            items_center: true,
-            justify_center: true,
-          })
-          .children(icon(h, "workspace", "#FFFFFF", 16)),
-      ),
-      views.map((view) => {
-        const active = filter === view || (view === "All issues" && !isView(filter));
-
-        return tool(
-          h,
-          view,
-          view === "All issues" ? "home" : viewIcons[view],
-          Message.Filter({ filter: view }),
-          locked,
-          active ? ink : dim,
-        ).style({ bg: active ? "#242426" : chrome, size: 35, h: 35, rounded: 9 });
-      }),
-      h.div.style({ flex_1: true }),
-      tool(h, "Keyboard shortcuts", "keyboard", Message.Help(), locked),
-    ),
-    h.el("fade").prop("style", { w: hairline, flex_none: true }),
-    h.column.style({ flex_1: true, min_w: 0, px: 10, pb: 10 }).children(
-      h.row
-        .style({
-          h: 47,
-          flex_none: true,
-          pl: 9,
-          pr: 2,
-          items_center: true,
-          justify_between: true,
-          ...type.title,
-        })
-        .children(
-          "Home",
-          tool(h, "New issue", "compose", Message.New({ stage: "Backlog" }), locked, ink).style({
-            bg: "#1E1E20",
-          }),
-        ),
-      h.column.style({ flex_1: true, min_h: 0, gap: 1, pt: 9, overflow_y_scroll: true }).children(
-        item("Board", Message.Layout({ list: false }), icon(h, "board", !list ? ink : dim), !list),
-        item("List", Message.Layout({ list: true }), icon(h, "list", list ? ink : dim), list),
-        favorite && section("Favorites"),
-        favorite && item("Orbit", all, icon(h, "orbit", violet)),
-        section("Labels"),
-        labels.map((name) =>
-          item(
-            name,
-            Message.Filter({ filter: name }),
-            h.div.style({ size: 8, flex_none: true, mx: 4, rounded: 4, bg: dots[name] }),
-            name === filter,
-          ),
-        ),
-        section("Your teams"),
-        item("Engineering", all, icon(h, "engineering", gold)),
-      ),
-    ),
-  );
-}
-
-function toolbar(h: H, model: State, locked: boolean, waiting: boolean) {
+function toolbar(
+  h: H,
+  { filter, list, byPriority }: State,
+  locked: boolean,
+  waiting: boolean,
+  pending: boolean,
+  favorite: boolean,
+) {
   const round = { bg: "#1E1E20", border: hairline, border_color: edge } as const;
-  const filter = model.filter;
 
   return h.column.style({ flex_none: true }).children(
     h.row
@@ -733,15 +520,15 @@ function toolbar(h: H, model: State, locked: boolean, waiting: boolean) {
         h.div.style(type.title).children("Orbit"),
         tool(
           h,
-          model.favorite ? "Remove from favorites" : "Add to favorites",
-          model.favorite ? "star" : "unstar",
+          favorite ? "Remove from favorites" : "Add to favorites",
+          favorite ? "star" : "unstar",
           Message.Favorite(),
           locked,
-          model.favorite ? "#FFC800" : dim,
+          favorite ? "#FFC800" : dim,
         ),
         h.div.style({ flex_1: true }),
-        model.pending && h.div.style({ ...type.caption, text_color: faint }).children("Saving…"),
-        tool(h, "Refresh", "refresh", Message.Reload(), locked || waiting || !!model.pending),
+        pending && h.div.style({ ...type.caption, text_color: faint }).children("Saving…"),
+        tool(h, "Refresh", "refresh", Message.Reload(), locked || waiting || !!pending),
         tool(h, "Keyboard shortcuts", "keyboard", Message.Help(), locked),
       ),
     h.row.style({ h: 48, px: 9, items_center: true, gap: 5, overflow_x_scroll: true }).children(
@@ -765,19 +552,15 @@ function toolbar(h: H, model: State, locked: boolean, waiting: boolean) {
           .style({ ...round, h: 30, rounded: 15 })
           .children(label(h, filter), icon(h, "close", dim, 12)),
       h.div.style({ flex_1: true }),
+      tool(h, "Sort by priority", "sort", Message.Sort(), locked, byPriority ? violet : dim).style({
+        ...round,
+        bg: byPriority ? "#2B293F" : round.bg,
+      }),
       tool(
         h,
-        "Sort by priority",
-        "sort",
-        Message.Sort(),
-        locked,
-        model.byPriority ? violet : dim,
-      ).style({ ...round, bg: model.byPriority ? "#2B293F" : round.bg }),
-      tool(
-        h,
-        model.list ? "Show board" : "Show list",
-        model.list ? "board" : "list",
-        Message.Layout({ list: !model.list }),
+        list ? "Show board" : "Show list",
+        list ? "board" : "list",
+        Message.Layout({ list: !list }),
         locked,
       ).style(round),
       tool(h, "New issue", "compose", Message.New({ stage: "Backlog" }), locked, "#DADADF").style(
@@ -800,7 +583,12 @@ function failureText({ payload, interrupted }: Write) {
   }
 }
 
-export function renderBoard(h: H, model: State, tasks: Atom.Type<typeof listTasks>) {
+export function renderBoard(
+  h: H,
+  model: State,
+  tasks: Atom.Type<typeof listTasks>,
+  favorite: boolean,
+) {
   const failure = model.failures[0];
   const locked = !!model.editor || model.deleting || model.help;
   const drag = model.drag;
@@ -820,7 +608,7 @@ export function renderBoard(h: H, model: State, tasks: Atom.Type<typeof listTask
       overflow_hidden: true,
     })
     .children(
-      toolbar(h, model, locked, tasks.waiting),
+      h.lazy(toolbar, model, locked, tasks.waiting, !!model.pending, favorite),
       failure &&
         !locked &&
         h.row
@@ -864,7 +652,7 @@ export function renderBoard(h: H, model: State, tasks: Atom.Type<typeof listTask
   return workspace
     .style({ size_full: true, bg: chrome, text_color: ink, ...type.body, font_family: family })
     .children(
-      titlebar(h, model, locked),
+      h.lazy(titlebar, model.sidebar, locked),
       h.row
         .style({
           flex_1: true,
@@ -875,7 +663,11 @@ export function renderBoard(h: H, model: State, tasks: Atom.Type<typeof listTask
           pb: 8,
         })
         .children(
-          model.sidebar && h.lazy(navigation, model.filter, model.list, model.favorite, locked),
+          model.sidebar &&
+            Sidebar(h, {
+              props: { filter: model.filter, list: model.list, locked },
+              onEmit: (event) => event,
+            }),
           pane,
         ),
       dragged && drag && preview(h, drag, dragged),

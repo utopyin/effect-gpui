@@ -5,6 +5,7 @@ import { GpuiHost } from "effect-gpui";
 import { Focus } from "../client/model.ts";
 import { makeBoard, Message } from "../client/view.ts";
 import type { Task } from "../rpc.ts";
+import { click, find } from "./controls.ts";
 
 const rows: ReadonlyArray<Task> = [
   { id: 1, title: "First", stage: "Backlog", priority: "Low", label: "Design" },
@@ -166,4 +167,26 @@ test("picker focus preserves native text and canceling deletion restores the dra
   ]);
 
   expect(root.model()?.selected).toBe(1);
+});
+
+test("sidebar and toolbar share navigation and keep the favorite across remounts", async () => {
+  await using view = mount();
+  const { container, root, key } = view;
+
+  click(container, "List");
+  expect(root.model()?.list).toBe(true);
+  await Bun.sleep(0);
+  click(container, "Filter by Bug");
+  expect(root.model()?.filter).toBe("Bug");
+  click(container, "Remove from favorites");
+  await Bun.sleep(0);
+  expect(find(container, (n) => n.text === "Favorites")).toBeUndefined();
+  key("[");
+  await Bun.sleep(0);
+  key("[");
+  await Bun.sleep(0);
+  expect(find(container, (n) => n.text === "Favorites")).toBeUndefined();
+  click(container, "Add to favorites");
+  await Bun.sleep(0);
+  expect(find(container, (n) => n.text === "Favorites")).toBeDefined();
 });

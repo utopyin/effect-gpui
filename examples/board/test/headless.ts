@@ -4,18 +4,7 @@ import { AtomRegistry } from "effect/reactivity";
 import { GpuiHost } from "effect-gpui";
 import { changeTask, listTasks, reactivityKeys } from "../client/atoms.ts";
 import { Board, Message } from "../client/view.ts";
-
-function find(
-  node: GpuiHost.Node,
-  matches: (node: GpuiHost.Node) => boolean,
-): GpuiHost.Node | undefined {
-  if (matches(node)) return node;
-
-  for (const child of node.children) {
-    const result = find(child, matches);
-    if (result) return result;
-  }
-}
+import { find, click, button } from "./controls.ts";
 
 async function until(description: string, ready: () => boolean) {
   const deadline = Date.now() + 5000;
@@ -24,20 +13,6 @@ async function until(description: string, ready: () => boolean) {
     if (Date.now() > deadline) throw new Error(`Timed out waiting for ${description}`);
     await Bun.sleep(10);
   }
-}
-
-function button(node: GpuiHost.Node, label: string) {
-  const control = find(node, (n) => n.attrs.get("accessibility_label") === label);
-  assert(control?.events, `Missing ${label} button`);
-  return control;
-}
-
-function click(node: GpuiHost.Node, label: string) {
-  const control = button(node, label);
-
-  assert.equal(control.props.disabled, false, `${label} is disabled`);
-  const events = control.events!;
-  events.dispatch("click", events.handlers.click, { click_count: 1 });
 }
 
 // A fresh registry forces a read through RPC, independent of the UI's cache.

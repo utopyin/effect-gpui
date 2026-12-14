@@ -6,6 +6,7 @@ import { changeTask, listTasks, saveTask, type TaskMutation } from "./atoms.ts";
 import { Focus, Message, Model, isView, matches, valid, visibleIssues } from "./model.ts";
 import { apply, project } from "./optimistic.ts";
 import { renderBoard } from "./layout.ts";
+import { Favorite } from "./sidebar.ts";
 
 export { Message } from "./model.ts";
 
@@ -58,6 +59,7 @@ export function makeBoard(
     events: Focus,
     reads: {
       tasks: Tasks,
+      favorite: Favorite,
       write: {
         provider: Write,
         onChange: (result) =>
@@ -81,7 +83,6 @@ export function makeBoard(
       failures: [],
       saveError: false,
       sidebar: true,
-      favorite: true,
       filter: "All issues",
       byPriority: false,
     }),
@@ -266,7 +267,7 @@ export function makeBoard(
           if (pending) return model;
           return $.run(Tasks.refresh()).emit(Focus.Workspace());
         case "Favorite":
-          return $.evolve({ favorite: !model.favorite }).emit(Focus.Workspace());
+          return $.run(Favorite.set(!$.reads.favorite)).emit(Focus.Workspace());
         case "Sidebar":
           return $.evolve({ sidebar: !model.sidebar }).emit(Focus.Workspace());
         case "Filter":
@@ -368,6 +369,7 @@ export function makeBoard(
         h,
         model,
         model.pending ? AsyncResult.success(model.pending.rows) : h.reads.tasks,
+        h.reads.favorite,
       ),
   });
 }
