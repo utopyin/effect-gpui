@@ -1,14 +1,13 @@
 {
   "name": "effect-gpui",
   "version": "0.3.0",
-  "description": "A native GPUI Shell renderer for Effect UI and Effect Atom.",
+  "description": "Native desktop apps with Effect UI and Effect Atom, drawn by GPUI.",
   "keywords": [
     "desktop",
     "effect",
     "effect-atom",
     "effect-ui",
     "gpui",
-    "gpui-shell",
     "native"
   ],
   "homepage": "https://effect-gpui.utopy.sh",
@@ -19,6 +18,7 @@
   },
   "workspaces": [
     ".",
+    "packages/*",
     "examples/*",
     "examples/board/*",
     "docs"
@@ -37,10 +37,10 @@
       "bun": "./src/index.ts",
       "default": "./dist/lib/index.js"
     },
-    "./shell": {
-      "types": "./dist/lib/shell.d.ts",
-      "bun": "./src/shell.ts",
-      "default": "./dist/lib/shell.js"
+    "./app": {
+      "types": "./dist/lib/app.d.ts",
+      "bun": "./src/app.ts",
+      "default": "./dist/lib/app.js"
     },
     "./build": {
       "types": "./dist/lib/build.d.ts",
@@ -67,6 +67,7 @@
     "test": "bun test",
     "example:check": "bun run --cwd examples/counter check",
     "host": "cd crates/host && cargo +1.100.1 build --release",
+    "host:package": "bun scripts/host-package.ts",
     "launcher": "bun run --cwd examples/launcher dev",
     "example": "bun run --cwd examples/counter dev",
     "changeset": "changeset",
@@ -74,11 +75,9 @@
     "publish-packages": "bun run build && changeset publish",
     "release": "bun run check && bun run test:lint && bun test && bun run publish-packages",
     "board": "bun run --cwd examples/board dev",
-    "board:shell": "cargo +1.100.1 install gpui-shell --version '=0.13.0' --locked --no-default-features --features gpui-fast,quickjs,components --config 'profile.release.package.gpui-shell.debug-assertions=true' --root examples/board/dist/shell-0.13.0",
     "board:headless": "bun run --cwd examples/board dev --include Api",
     "board:test": "bun run --cwd examples/board test:headless",
     "board:check": "bun run --cwd examples/board check",
-    "board:native": "bun run --cwd examples/board test:native",
     "docs": "bun run --cwd docs dev",
     "docs:build": "bun run --cwd docs build",
     "docs:deploy": "ALCHEMY_TELEMETRY_DISABLED=1 alchemy deploy --stage prod --yes --no-input",

@@ -1,53 +1,16 @@
-import { Option, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 import { Atom } from "effect/reactivity";
-import { UiAtom } from "effect/ui";
-import * as Native from "effect-gpui-desktop";
+import { Command, Component, UiAtom } from "effect/ui";
+import { host, runtime, type HostEvent } from "./native.ts";
 
-// Desktop integration for apps run by effect-gpui-host. Every capability is a
-// shared atom, so a component composes it the way it composes any other state:
-// list it in `reads`, map changes to messages with `onChange`, write it with
-// `$.run(Key.set(value))`, and give it a value in a Story with `.shared`.
-// A capability is held while some component reads it.
+// Desktop integration. Every capability is a shared atom, so a component
+// composes it the way it composes any other state: list it in `reads`, map
+// changes to messages with `onChange`, write it with `$.run(Key.set(value))`,
+// and give it a value in a Story with `.shared`. A capability is held while
+// some component reads it.
 
-type Listener = (event: Native.DesktopEvent) => void;
-
-const listeners = new Set<Listener>();
-let subscription: number | undefined;
-
-// One host subscription per application generation, open while anything
-// listens. Closing it on the last `stop` settles the pending `next_event`, so a
-// reload or an unmount leaves no reader behind to take the next event.
-async function pump(id: number) {
-  while (subscription === id) {
-    let event: Native.DesktopEvent;
-
-    try {
-      event = await Native.next_event(id);
-    } catch {
-      return;
-    }
-
-    for (const listener of listeners) listener(event);
-  }
-}
-
-function listen(listener: Listener) {
-  listeners.add(listener);
-
-  if (subscription === undefined) {
-    subscription = Native.subscribe();
-    void pump(subscription);
-  }
-
-  return () => {
-    listeners.delete(listener);
-
-    if (listeners.size === 0 && subscription !== undefined) {
-      const id = subscription;
-      subscription = undefined;
-      Native.unsubscribe(id);
-    }
-  };
+function listen(listener: (event: HostEvent) => void) {
+  return runtime ? runtime.listen(listener) : () => {};
 }
 
 /**
@@ -64,13 +27,11 @@ export const Visible = UiAtom.share(
         }),
       );
 
-      return Native.is_visible();
+      return runtime ? (runtime.call("desktop.isVisible") as boolean) : true;
     },
     (ctx, visible: boolean) => {
       ctx.setSelf(visible);
-
-      if (visible) Native.show();
-      else Native.hide();
+      host("Desktop.Visible").call(visible ? "desktop.show" : "desktop.hide");
     },
   ),
   { name: "Desktop.Visible", schema: Schema.Boolean },
@@ -78,7 +39,7 @@ export const Visible = UiAtom.share(
 
 const presses = Atom.family((accelerator: string) =>
   Atom.readable((get) => {
-    const id = Native.register_hotkey(accelerator);
+    const id = host("Desktop.hotkey").call("desktop.registerHotkey", [accelerator]) as number;
     let count = Option.getOrElse(get.self<number>(), () => 0);
 
     const stop = listen((event) => {
@@ -89,7 +50,7 @@ const presses = Atom.family((accelerator: string) =>
 
     get.addFinalizer(() => {
       stop();
-      Native.unregister_hotkey(id);
+      runtime?.call("desktop.unregisterHotkey", [id]);
     });
 
     return count;
@@ -121,3 +82,25 @@ export function hotkey(accelerator: string) {
 
   return shared;
 }
+
+const windowOp = (name: string) => Effect.sync(() => void runtime?.call(name));
+
+/** Zooms the window to fill the screen, unless it already does. */
+export const maximize: Effect.Effect<void> = windowOp("window.maximize");
+
+export const toggleFullscreen: Effect.Effect<void> = windowOp("window.toggleFullscreen");
+
+export const minimize: Effect.Effect<void> = windowOp("window.minimize");
+
+/** Quits the application. */
+export const quit: Effect.Effect<void> = windowOp("app.quit");
+
+// The same operations as Commands, for `update`:
+// `$.run(Desktop.ToggleFullscreen.make())`.
+const command = <const Name extends string>(name: Name, effect: Effect.Effect<void>) =>
+  Command.make(name, {}, () => Effect.as(effect, Component.noop));
+
+export const Maximize = command("Desktop.Maximize", maximize);
+export const ToggleFullscreen = command("Desktop.ToggleFullscreen", toggleFullscreen);
+export const Minimize = command("Desktop.Minimize", minimize);
+export const Quit = command("Desktop.Quit", quit);

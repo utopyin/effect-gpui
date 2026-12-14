@@ -1,9 +1,8 @@
-//! `effect-gpui.json`: the desktop choices that must be known before any
-//! script runs, because the window exists before the entry module is loaded.
-//!
-//! It sits next to `gpui-shell.json`, which refuses unknown fields.
+//! `effect-gpui.json`: what the host must know before any script runs,
+//! because the window exists before the entry module is loaded. The build
+//! writes it next to `main.js`.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde::Deserialize;
 
@@ -12,6 +11,11 @@ pub const FILE: &str = "effect-gpui.json";
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct Config {
+    /// Display name: the window title and the menu bar's application name.
+    pub name: Option<String>,
+    /// Reverse-DNS identifier, used by the `.app` bundle.
+    pub id: Option<String>,
+    pub version: Option<String>,
     pub activation: Activation,
     pub window: WindowConfig,
 }
@@ -84,51 +88,9 @@ impl Config {
     }
 }
 
-/// The application directory a `gpui-shell` command line names.
-///
-/// Mirrors the shell's own rules closely enough to find the config: `--dir`,
-/// then a positional path, then the current directory; with no arguments, the
-/// application packaged beside the executable.
-pub fn app_dir(arguments: &[String]) -> Option<PathBuf> {
-    if arguments.is_empty() {
-        let executable = std::env::current_exe().ok()?;
-        let beside = executable.parent()?;
-        return [beside.join("app"), beside.join("../Resources/app")]
-            .into_iter()
-            .find(|candidate| candidate.is_dir());
-    }
-
-    let mut rest = arguments.iter().skip(1);
-    let mut positional = None;
-    while let Some(argument) = rest.next() {
-        if argument == "--dir" || argument == "-d" {
-            positional = rest.next().cloned();
-            break;
-        }
-        if !argument.starts_with('-') && positional.is_none() {
-            positional = Some(argument.clone());
-        }
-    }
-
-    let path = PathBuf::from(positional.unwrap_or_else(|| ".".to_owned()));
-    // `--dir` accepts the entry file as well as its directory.
-    if path.is_file() { path.parent().map(Path::to_path_buf) } else { Some(path) }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn args(list: &[&str]) -> Vec<String> {
-        list.iter().map(|it| (*it).to_owned()).collect()
-    }
-
-    #[test]
-    fn finds_the_application_directory_the_shell_runs() {
-        assert_eq!(app_dir(&args(&["run", "dist/dev", "--watch"])), Some("dist/dev".into()));
-        assert_eq!(app_dir(&args(&["run", "--dir", "dist/app"])), Some("dist/app".into()));
-        assert_eq!(app_dir(&args(&["check", "--print-spec"])), Some(".".into()));
-    }
 
     #[test]
     fn reads_the_desktop_config() {

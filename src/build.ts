@@ -1,7 +1,8 @@
-import { watch as watchPath, type FSWatcher } from "node:fs";
+import { existsSync, watch as watchPath, type FSWatcher } from "node:fs";
 import { rename } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import type { BuildOutput, BunPlugin } from "bun";
+import { fileURLToPath } from "node:url";
+import type { BuildOutput } from "bun";
 import {
   Console,
   Effect,
@@ -16,27 +17,7 @@ import {
 } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-// The shell freezes Object.prototype. Effect 4.2 initializes ServiceProto by
-// assigning a toString method over that inherited, non-writable property.
-// Give just this target a writable own slot before Effect copies its methods.
-const servicePrototype: BunPlugin = {
-  name: "effect-gpui-service-prototype",
-  setup(build) {
-    build.onLoad({ filter: /[/\\]effect[/\\]dist[/\\]Context\.js$/ }, async ({ path }) => {
-      const source = await Bun.file(path).text();
-
-      return {
-        loader: "js",
-        contents: source.replace(
-          /Object\.assign\(\{\s*(?=\[ServiceTypeId\]\s*:)/,
-          "$&toString: undefined, ",
-        ),
-      };
-    });
-  },
-};
-
-/** A bundle, a hook or a GPUI Shell command failed. */
+/** A bundle, a hook or a host command failed. */
 export class BuildError extends Schema.TaggedError<BuildError>()("BuildError", {
   message: Schema.String,
   cause: Schema.optional(Schema.Defect()),
@@ -49,13 +30,13 @@ const attempt = <A>(message: string, evaluate: () => PromiseLike<A>) =>
 // Compiling one entry
 
 export interface CompileOptions<E = never, R = never> {
-  /** Enable state restoration in a bundle run with gpui-shell --watch. */
+  /** Enable state restoration in a bundle run with `effect-gpui-host run --watch`. */
   readonly hot?: boolean;
-  /** Generate the app manifest and any assets before publishing the entry. */
+  /** Generate the app config and any assets before publishing the entry. */
   readonly prepare?: Effect.Effect<void, E, R>;
 }
 
-/** Bundle a TypeScript entry into `outdir/main.js` for the GPUI Shell sandbox. */
+/** Bundle a TypeScript entry into `outdir/main.js`, one module for effect-gpui-host. */
 export const compile = Effect.fn("compile")(function* <E = never, R = never>(
   entry: string,
   outdir: string,
@@ -69,20 +50,10 @@ export const compile = Effect.fn("compile")(function* <E = never, R = never>(
       target: "browser",
       format: "esm",
       conditions: ["production"],
-      external: [
-        "gpui",
-        "gpui-kit",
-        "gpui-base",
-        "gpui-component",
-        "gpui-fps",
-        "gpui-shell",
-        "effect-gpui-desktop",
-      ],
       define: { __EFFECT_GPUI_HOT__: String(hot) },
       outdir: hot ? undefined : outdir,
       metafile: hot,
       naming: "main.js",
-      plugins: [servicePrototype],
     }),
   );
 
@@ -91,7 +62,7 @@ export const compile = Effect.fn("compile")(function* <E = never, R = never>(
   if (!hot) return result;
 
   for (const output of result.outputs) {
-    // Shell watches the entire directory. Publish each file only once it's complete.
+    // The host reloads on every change. Publish each file only once it's complete.
     const dest = join(outdir, output.path);
     const temp = dest + ".tmp";
 
@@ -173,19 +144,7 @@ export const watchCompile = Effect.fn("watchCompile")(function* <E = never, R = 
 // ---------------------------------------------------------------------------
 // Apps
 
-/** The GPUI Shell manifest. `name`, `entry` and `shell-version` are filled in. */
-export interface Manifest {
-  readonly id: string;
-  readonly version: string;
-  readonly "shell-version"?: string;
-  readonly capabilities?: unknown;
-  readonly [key: string]: unknown;
-}
-
-/**
- * Desktop choices fixed before the app's script runs. Needs `effect-gpui-host`
- * as the app's `shell`. Written as `effect-gpui.json` next to `main.js`.
- */
+/** Desktop choices fixed before the app's script runs. */
 export interface DesktopConfig {
   /** `"accessory"` hides the Dock icon, for menu bar utilities and launchers. */
   readonly activation?: "regular" | "accessory";
@@ -206,31 +165,33 @@ export interface DesktopConfig {
 export type Dynamic<A> = A | (() => A | PromiseLike<A>);
 
 export interface AppConfig {
-  /** Display name, used for the manifest, the `.app` and the `.dmg`. */
+  /** Display name: the window title, the `.app` and the `.dmg`. */
   readonly name: string;
+  /** Reverse-DNS bundle identifier. Defaults to `local.effect-gpui.<name>`. */
+  readonly id?: string;
+  /** The bundle version. Defaults to `0.0.0`. */
+  readonly version?: string;
   /** The app entry, built into `<outdir>/app` and `<outdir>/dev`. */
   readonly entry: string;
   /** Output root. Defaults to `dist`. */
   readonly outdir?: string;
   /** Extra entries, each built into `<outdir>/<name>` and checked by `check`. */
   readonly fixtures?: Readonly<Record<string, string>>;
-  /** Written as `gpui-shell.json` next to `main.js`. */
-  readonly manifest?: Dynamic<Manifest>;
   /** Extra files by path relative to the output folder, such as icons. */
   readonly assets?: Dynamic<Readonly<Record<string, string | Uint8Array>>>;
-  /** Override the GPUI Shell executable for this app. */
-  readonly shell?: string;
+  /**
+   * The effect-gpui-host executable, for a host you built with your own
+   * native elements. Defaults to the prebuilt host for this platform.
+   */
+  readonly host?: string;
   /** A square PNG used as the `.app` icon. */
   readonly icon?: string;
-  /** Desktop integration. Requires `effect-gpui-host` as the `shell`. */
+  /** Window kind, size, visibility and activation. */
   readonly desktop?: DesktopConfig;
 }
 
 /** Describe an app once for `build`, `dev`, `start`, `check` and `bundle`. */
 export const defineApp = <const A extends AppConfig>(app: A): A => app;
-
-/** The GPUI Shell release the manifest asks for when it doesn't name one. */
-export const shellVersion = "0.13.0";
 
 export type Target = "app" | "dev" | (string & {});
 
@@ -253,43 +214,26 @@ const writeIfChanged = Effect.fnUntraced(function* (file: string, contents: stri
   yield* fs.writeFile(file, bytes);
 });
 
-const ManifestJson = Schema.fromJsonString(Schema.Unknown, { space: 2 });
+const ConfigJson = Schema.fromJsonString(Schema.Unknown, { space: 2 });
+
+/** `effect-gpui.json`: what the host reads before the script runs. */
+export const hostConfig = (app: AppConfig) => ({
+  name: app.name,
+  id: app.id ?? `local.effect-gpui.${app.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+  version: app.version ?? "0.0.0",
+  ...app.desktop,
+});
 
 const prepareApp = Effect.fnUntraced(function* (app: AppConfig, outdir: string) {
   const path = yield* Path.Path;
 
-  if (app.manifest) {
-    const manifest = yield* resolveDynamic(app.manifest, "Failed to create the manifest");
+  const json = yield* Schema.encodeEffect(ConfigJson)(hostConfig(app)).pipe(
+    Effect.mapError(
+      (cause) => new BuildError({ message: "The app config isn't valid JSON", cause }),
+    ),
+  );
 
-    const { id, version, "shell-version": shell = shellVersion, ...rest } = manifest;
-
-    const contents = {
-      id,
-      name: app.name,
-      version,
-      "shell-version": shell,
-      entry: "main.js",
-      ...rest,
-    };
-
-    const json = yield* Schema.encodeEffect(ManifestJson)(contents).pipe(
-      Effect.mapError(
-        (cause) => new BuildError({ message: "The manifest isn't valid JSON", cause }),
-      ),
-    );
-
-    yield* writeIfChanged(path.join(outdir, "gpui-shell.json"), json);
-  }
-
-  if (app.desktop) {
-    const json = yield* Schema.encodeEffect(ManifestJson)(app.desktop).pipe(
-      Effect.mapError(
-        (cause) => new BuildError({ message: "The desktop config isn't valid JSON", cause }),
-      ),
-    );
-
-    yield* writeIfChanged(path.join(outdir, "effect-gpui.json"), json);
-  }
+  yield* writeIfChanged(path.join(outdir, "effect-gpui.json"), json);
 
   if (app.assets) {
     const assets = yield* resolveDynamic(app.assets, "Failed to create the assets");
@@ -309,14 +253,43 @@ const resolveTarget = Effect.fnUntraced(function* (app: AppConfig, target: Targe
   return { entry, outdir: path.resolve(app.outdir ?? "dist", target) };
 });
 
-/** Prefer the app’s shell, then the local package, then the system PATH. */
-const shellBinary = (app?: AppConfig) =>
-  app?.shell ?? Bun.which("gpui-shell", { PATH: resolve("node_modules/.bin") }) ?? "gpui-shell";
+/**
+ * The host executable: the app's own, `EFFECT_GPUI_HOST`, the prebuilt
+ * package for this platform, a build in this repository, then the PATH.
+ */
+export const hostBinary = (app?: AppConfig): string => {
+  if (app?.host) return app.host;
+  if (process.env.EFFECT_GPUI_HOST) return process.env.EFFECT_GPUI_HOST;
+
+  const prebuilt = `@effect-gpui/host-${process.platform}-${process.arch}/bin/effect-gpui-host`;
+
+  try {
+    const installed = fileURLToPath(import.meta.resolve(prebuilt));
+    if (existsSync(installed)) return installed;
+  } catch {
+    // Not installed: fall through to a local build.
+  }
+
+  for (const profile of ["release", "debug"]) {
+    const local = fileURLToPath(
+      new URL(`../crates/host/target/${profile}/effect-gpui-host`, import.meta.url),
+    );
+
+    if (existsSync(local)) return local;
+  }
+
+  return Bun.which("effect-gpui-host") ?? "effect-gpui-host";
+};
 
 /** Run a command with inherited stdio and fail unless it exits with 0. */
-export const exec = Effect.fnUntraced(function* (command: string, args: ReadonlyArray<string>) {
+export const exec = Effect.fnUntraced(function* (
+  command: string,
+  args: ReadonlyArray<string>,
+  { quiet = false }: { readonly quiet?: boolean } = {},
+) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const options = { stdin: "inherit", stdout: "inherit", stderr: "inherit" } as const;
+  const output = quiet ? "ignore" : "inherit";
+  const options = { stdin: "inherit", stdout: output, stderr: "inherit" } as const;
 
   const code = yield* spawner
     .exitCode(ChildProcess.make(command, args, options))
@@ -335,7 +308,7 @@ export interface BuildAppOptions {
   readonly hot?: boolean;
 }
 
-/** Build a target with its manifest and assets. Returns its output folder. */
+/** Build a target with its config and assets. Returns its output folder. */
 export const build = Effect.fn("build")(function* (app: AppConfig, options: BuildAppOptions = {}) {
   const { entry, outdir } = yield* resolveTarget(app, options.target ?? "app");
 
@@ -345,56 +318,137 @@ export const build = Effect.fn("build")(function* (app: AppConfig, options: Buil
   return outdir;
 });
 
-/** Watch the app into `<outdir>/dev` and run it with `gpui-shell run --watch`. */
+/** Watch the app into `<outdir>/dev` and run it with `effect-gpui-host run --watch`. */
 export const dev = Effect.fn("dev")(function* (app: AppConfig) {
   const { entry, outdir } = yield* resolveTarget(app, "dev");
 
   yield* watchCompile(entry, outdir, { prepare: prepareApp(app, outdir) });
-  yield* exec(shellBinary(app), ["run", outdir, "--watch"]);
+  yield* exec(hostBinary(app), ["run", outdir, "--watch"]);
 }, Effect.scoped);
 
 /** Build the app and run it once. */
 export const start = Effect.fn("start")(function* (app: AppConfig) {
   const outdir = yield* build(app);
 
-  yield* exec(shellBinary(app), ["run", outdir]);
+  yield* exec(hostBinary(app), ["run", outdir]);
 });
 
 export interface CheckOptions {
-  /** Print the native element tree of each target. */
-  readonly printSpec?: boolean;
+  /** Print the node tree of each target. */
+  readonly printTree?: boolean;
 }
 
-/** Build the app and every fixture, then run `gpui-shell check` on each. */
+/**
+ * Build the app and every fixture, then run each without a window with
+ * `effect-gpui-host check`, which fails when the app fails or renders nothing.
+ */
 export const check = Effect.fn("check")(function* (app: AppConfig, options: CheckOptions = {}) {
   for (const target of ["app", ...Object.keys(app.fixtures ?? {})]) {
     const outdir = yield* build(app, { target });
-    yield* exec(shellBinary(app), [
-      "check",
-      outdir,
-      ...(options.printSpec ? ["--print-spec"] : []),
-    ]);
+    yield* exec(hostBinary(app), ["check", outdir, ...(options.printTree ? ["--print-tree"] : [])]);
   }
 });
 
+const plist = (entries: Record<string, string>) =>
+  [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
+    '<plist version="1.0">',
+    "<dict>",
+    ...Object.entries(entries).flatMap(([key, value]) => [
+      `  <key>${key}</key>`,
+      value === "true" ? "  <true/>" : `  <string>${escapeXml(value)}</string>`,
+    ]),
+    "</dict>",
+    "</plist>",
+    "",
+  ].join("\n");
+
+const escapeXml = (value: string) =>
+  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** Converts a square PNG into `.icns` with the system's `sips` and `iconutil`. */
+const makeIcon = Effect.fnUntraced(function* (png: string, icns: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const iconset = path.join(
+    yield* fs.makeTempDirectoryScoped({ prefix: "effect-gpui-icon-" }),
+    "icon.iconset",
+  );
+
+  yield* fs.makeDirectory(iconset);
+
+  for (const size of [16, 32, 128, 256, 512]) {
+    for (const scale of [1, 2]) {
+      const name = scale === 1 ? `icon_${size}x${size}.png` : `icon_${size}x${size}@2x.png`;
+      const pixels = String(size * scale);
+      yield* exec("sips", ["-z", pixels, pixels, png, "--out", path.join(iconset, name)], {
+        quiet: true,
+      });
+    }
+  }
+
+  yield* exec("iconutil", ["-c", "icns", iconset, "-o", icns]);
+});
+
 /**
- * Build the app, wrap it in an unsigned macOS `.app` with `gpui-shell bundle`,
- * then, on macOS, pack that into a drag-to-install `.dmg`.
+ * Build the app and package it as a macOS `.app`: the host executable, the
+ * bundle in `Contents/Resources/app` and an `Info.plist`. On macOS, also
+ * pack a drag-to-install `.dmg`.
  */
 export const bundle = Effect.fn("bundle")(function* (app: AppConfig) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const outdir = yield* build(app);
   const root = path.resolve(app.outdir ?? "dist");
+
+  // Start from an empty app folder so no stale file reaches the bundle.
+  yield* fs.remove(path.join(root, "app"), { recursive: true, force: true });
+  const outdir = yield* build(app);
   const out = path.join(root, "bundle");
-  const icon = app.icon ? ["--icon", path.resolve(app.icon)] : [];
+  const config = hostConfig(app);
+  const bundlePath = path.join(out, `${app.name}.app`);
+  const contents = path.join(bundlePath, "Contents");
+  const executable = app.name.replace(/[^A-Za-z0-9 _.-]/g, "");
+  const host = hostBinary(app);
+
+  if (!(yield* fs.exists(host))) {
+    return yield* new BuildError({
+      message: `Can't find effect-gpui-host at ${host}. Install the prebuilt host or set \`host\`.`,
+    });
+  }
 
   yield* fs.remove(out, { recursive: true, force: true });
-  yield* exec(shellBinary(app), ["bundle", "--dir", outdir, ...icon, "--out", out]);
+  yield* fs.makeDirectory(path.join(contents, "MacOS"), { recursive: true });
+  yield* fs.copy(outdir, path.join(contents, "Resources", "app"));
+  yield* fs.copyFile(host, path.join(contents, "MacOS", executable));
+  yield* fs.chmod(path.join(contents, "MacOS", executable), 0o755);
 
-  const bundlePath = path.join(out, `${app.name}.app`);
+  const info: Record<string, string> = {
+    CFBundleName: app.name,
+    CFBundleDisplayName: app.name,
+    CFBundleIdentifier: config.id,
+    CFBundleVersion: config.version,
+    CFBundleShortVersionString: config.version,
+    CFBundleExecutable: executable,
+    CFBundlePackageType: "APPL",
+    CFBundleInfoDictionaryVersion: "6.0",
+    LSMinimumSystemVersion: "11.0",
+    NSHighResolutionCapable: "true",
+    ...(app.desktop?.activation === "accessory" && { LSUIElement: "true" }),
+  };
+
+  if (app.icon && process.platform === "darwin") {
+    yield* makeIcon(path.resolve(app.icon), path.join(contents, "Resources", "AppIcon.icns"));
+    info.CFBundleIconFile = "AppIcon";
+  }
+
+  yield* fs.writeFileString(path.join(contents, "Info.plist"), plist(info));
+  yield* Console.log(`Packaged ${bundlePath}`);
 
   if (process.platform !== "darwin") return { app: bundlePath };
+
+  // Sign ad hoc so Gatekeeper accepts the copied executable on this Mac.
+  yield* exec("codesign", ["--force", "--deep", "--sign", "-", bundlePath], { quiet: true });
 
   const dmg = path.join(root, `${app.name}.dmg`);
   const staging = yield* fs.makeTempDirectoryScoped({ prefix: "effect-gpui-dmg-" });
@@ -413,16 +467,16 @@ export const bundle = Effect.fn("bundle")(function* (app: AppConfig) {
 // Promise API
 
 export interface BuildOptions {
-  /** Enable state restoration in a bundle run with gpui-shell --watch. */
+  /** Enable state restoration in a bundle run with `effect-gpui-host run --watch`. */
   readonly hot?: boolean;
-  /** Generate the app manifest and any assets before publishing the entry. */
+  /** Generate the app config and any assets before publishing the entry. */
   readonly prepare?: () => Promise<void>;
 }
 
 const fromPromise = (prepare: BuildOptions["prepare"]) =>
   prepare && attempt("The prepare hook failed", prepare);
 
-/** Bundle a TypeScript app for the standard GPUI Shell sandbox. */
+/** Bundle a TypeScript app for effect-gpui-host. */
 export function buildApp(entry: string, outdir: string, options: BuildOptions = {}) {
   return Effect.runPromise(
     compile(entry, outdir, { hot: options.hot, prepare: fromPromise(options.prepare) }),
@@ -449,7 +503,7 @@ export async function watchBuild(
   return () => void close();
 }
 
-/** Run a single native window until the shell or the dev command exits. */
+/** Run a single native window until the host or the dev command exits. */
 export async function watchApp(
   entry: string,
   outdir: string,
@@ -458,7 +512,7 @@ export async function watchApp(
   const close = await watchBuild(entry, outdir, options);
 
   try {
-    const child = Bun.spawn([shellBinary(), "run", resolve(outdir), "--watch"], {
+    const child = Bun.spawn([hostBinary(), "run", resolve(outdir), "--watch"], {
       stdio: ["inherit", "inherit", "inherit"],
     });
 

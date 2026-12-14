@@ -18,7 +18,7 @@ export const command = (app: Build.AppConfig) => {
         Flag.withDefault("app"),
       ),
       hot: Flag.Boolean("hot").pipe(
-        Flag.withDescription("Build for gpui-shell run --watch"),
+        Flag.withDescription("Build for effect-gpui-host run --watch"),
         Flag.withDefault(false),
       ),
     },
@@ -26,23 +26,23 @@ export const command = (app: Build.AppConfig) => {
   ).pipe(Command.withDescription(`Build ${app.name} into ${app.outdir ?? "dist"}/<target>`));
 
   const dev = Command.make("dev", {}, () => Build.dev(app)).pipe(
-    Command.withDescription("Rebuild on change and run the app in GPUI Shell"),
+    Command.withDescription("Rebuild on change and run the app with hot reload"),
   );
 
   const start = Command.make("start", {}, () => Build.start(app)).pipe(
-    Command.withDescription("Build the app and run it in GPUI Shell"),
+    Command.withDescription("Build the app and run it"),
   );
 
   const check = Command.make(
     "check",
     {
-      printSpec: Flag.Boolean("print-spec").pipe(
-        Flag.withDescription("Print the native element tree of each target"),
+      printTree: Flag.Boolean("print-tree").pipe(
+        Flag.withDescription("Print the node tree of each target"),
         Flag.withDefault(false),
       ),
     },
     (options) => Build.check(app, options),
-  ).pipe(Command.withDescription("Build the app and its fixtures, then run gpui-shell check"));
+  ).pipe(Command.withDescription("Build the app and its fixtures, then run each without a window"));
 
   const bundle = Command.make("bundle", {}, () => Build.bundle(app)).pipe(
     Command.withDescription(`Package ${app.name}.app, and ${app.name}.dmg on macOS`),

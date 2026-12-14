@@ -1,49 +1,8 @@
-import { expect, mock, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { Effect, Exit, Schema, Scope } from "effect";
 import { Atom, AtomRegistry } from "effect/reactivity";
-import { UiAtom } from "effect/ui";
+import { type Component, UiAtom } from "effect/ui";
 import { Gpui, GpuiHost } from "../src/index.ts";
-
-// Like GPUI, each render allocates new builders. Preserve callbacks so the
-// tests exercise the native boundary and Effect's actual message dispatcher.
-class Element {
-  children: Array<GpuiHost.NativeElement | string> = [];
-  click?: (event: unknown, cx: { stop_propagation(): void }) => void;
-  constructor(readonly id: string) {}
-  child(child: GpuiHost.NativeElement | string) {
-    this.children.push(child);
-  }
-  on_click(handler: Element["click"]) {
-    this.click = handler;
-  }
-  on_mouse_down = mock((_button: string, _handler: Element["click"]) => {});
-  on_mouse_move = mock((_handler: Element["click"]) => {});
-  on_mouse_up = mock((_button: string, _handler: Element["click"]) => {});
-  bg = mock();
-  items_center = mock();
-  disabled = mock();
-  tooltip = mock();
-}
-
-const create = (id: string) => new Element(id);
-
-const factories = {
-  div: create,
-  row: create,
-  column: create,
-  button: create,
-  link: create,
-  checkbox: create,
-  switch: create,
-  radio: create,
-  toggle: create,
-};
-
-function render(container: GpuiHost.Node) {
-  const element = GpuiHost.render(container, factories);
-  if (!(element instanceof Element)) throw new Error("Expected an element");
-  return element;
-}
 
 const value = Atom.make(0);
 const Count = UiAtom.share(value, { name: "Count", schema: Schema.Finite });
@@ -63,45 +22,90 @@ const Counter = Gpui.component({
       .children(String(h.reads.count)),
 });
 
-function mountCounter(registry?: AtomRegistry.AtomRegistry) {
+/** Mounts a component and mirrors its commits, as the native host would. */
+function mountMirrored(
+  component: Component.Members<
+    string,
+    {},
+    any,
+    any,
+    any,
+    AtomRegistry.AtomRegistry,
+    Gpui.Elements,
+    any
+  >,
+  registry?: AtomRegistry.AtomRegistry,
+) {
   const scope = Scope.makeUnsafe();
-  const notify = mock(() => {});
+  const mirror = new GpuiHost.Mirror();
+  const commits: GpuiHost.Commit[] = [];
 
   const mounted = Effect.runSync(
-    GpuiHost.mount(Counter, {}, { notify, registry }).pipe(Scope.provide(scope)),
+    GpuiHost.mount(
+      component,
+      {},
+      {
+        registry,
+        onCommit: (commit) => {
+          commits.push(commit);
+          mirror.apply(commit);
+        },
+      },
+    ).pipe(Scope.provide(scope)),
   );
+
+  const find = (test: (record: GpuiHost.NodeRecord) => boolean) => {
+    const record = mirror.find(test);
+    if (!record) throw new Error("No such node");
+    return record;
+  };
 
   return {
     ...mounted,
-    notify,
+    mirror,
+    commits,
+    find,
+    fire: (record: GpuiHost.NodeRecord, name: string, payload?: unknown, rev?: number) =>
+      mounted.host.dispatch({ node: record.id, name, payload, rev }),
     close: () => Effect.runPromise(Scope.close(scope, Exit.void)),
   };
 }
 
-test("native clicks dispatch through Effect UI, write the atom and redraw", async () => {
-  const { container, registry, notify, close } = mountCounter();
-  const first = render(container);
+const byId = (id: string) => (record: GpuiHost.NodeRecord) => record.props.id === id;
 
-  expect(first.id).toBe("counter");
-  expect(first.children).toEqual(["0"]);
-  const stop_propagation = mock(() => {});
+test("the first commit resets the native side and carries every node", async () => {
+  const { commits, mirror, close } = mountMirrored(Counter);
 
-  notify.mockClear();
-  first.click!({ click_count: 2 }, { stop_propagation });
-  await Bun.sleep(0);
-  expect(stop_propagation).toHaveBeenCalledTimes(1);
-  expect(registry.get(value)).toBe(2);
-  expect(notify).toHaveBeenCalledTimes(1);
-  const next = render(container);
+  expect(commits).toHaveLength(1);
+  expect(commits[0]!.reset).toBe(true);
+  expect(mirror.root).toHaveLength(1);
 
-  expect(next).not.toBe(first);
-  expect(next.children).toEqual(["2"]);
+  const button = mirror.find(byId("counter"))!;
+
+  expect(button.tag).toBe("button");
+  expect(button.events).toEqual(["click"]);
+  expect(mirror.text(button.id)).toBe("0");
   await close();
-  expect(container.children).toHaveLength(0);
+});
+
+test("native clicks dispatch through Effect UI, write the atom and commit only what changed", async () => {
+  const { registry, commits, mirror, find, fire, close } = mountMirrored(Counter);
+  const button = find(byId("counter"));
+
+  fire(button, "click", { click_count: 2 });
+  await Bun.sleep(0);
+
+  expect(registry.get(value)).toBe(2);
+  expect(commits).toHaveLength(2);
+  // Only the text node changed.
+  expect(commits[1]!.upsert.map((record) => record.tag)).toEqual(["#text"]);
+  expect(commits[1]!.reset).toBeUndefined();
+  expect(mirror.text()).toBe("2");
+  await close();
   expect(() => registry.get(value)).toThrow("disposed");
 });
 
-test("pointer handlers use GPUI's button and movement signatures", async () => {
+test("pointer payloads reach handlers as GPUI sends them", async () => {
   const Pointer = Gpui.component({
     name: "Pointer",
     model: Schema.Finite,
@@ -111,61 +115,48 @@ test("pointer handlers use GPUI's button and movement signatures", async () => {
     update: (_, x) => x,
     view: (h) =>
       h.div
+        .id("area")
         .on("mouse_down", (event) => event.position.x)
         .on("mouse_move", (event) => event.local_position.x)
         .on("mouse_up", (event) => event.position.x),
   });
 
-  const scope = Scope.makeUnsafe();
+  const { root, find, fire, close } = mountMirrored(Pointer);
+  const area = find(byId("area"));
 
-  try {
-    const { root, container } = Effect.runSync(
-      GpuiHost.mount(Pointer, {}, { notify: () => {} }).pipe(Scope.provide(scope)),
-    );
-
-    const element = render(container);
-    const cx = { stop_propagation: mock(() => {}) };
-    const [down, press] = element.on_mouse_down.mock.calls[0]!;
-    const [move] = element.on_mouse_move.mock.calls[0]!;
-    const [up, release] = element.on_mouse_up.mock.calls[0]!;
-
-    expect([down, up]).toEqual(["left", "left"]);
-    press!({ position: { x: 12 } }, cx);
-    expect(root.model()).toBe(12);
-    move!({ local_position: { x: 24 } }, cx);
-    expect(root.model()).toBe(24);
-    release!({ position: { x: 76 } }, cx);
-    expect(root.model()).toBe(76);
-    expect(cx.stop_propagation).toHaveBeenCalledTimes(3);
-  } finally {
-    await Effect.runPromise(Scope.close(scope, Exit.void));
-  }
+  expect(area.events).toEqual(["mouse_down", "mouse_move", "mouse_up"]);
+  fire(area, "mouse_down", { position: { x: 12 } });
+  expect(root.model()).toBe(12);
+  fire(area, "mouse_move", { local_position: { x: 24 } });
+  expect(root.model()).toBe(24);
+  fire(area, "mouse_up", { position: { x: 76 } });
+  expect(root.model()).toBe(76);
+  await close();
 });
 
 test("independent mounts isolate atoms unless given the same registry", async () => {
   const registry = AtomRegistry.make();
-  const a = mountCounter(registry);
-  const b = mountCounter(registry);
-  const c = mountCounter();
+  const a = mountMirrored(Counter, registry);
+  const b = mountMirrored(Counter, registry);
+  const c = mountMirrored(Counter);
 
   a.root.send(3);
   await Bun.sleep(0);
-  expect(render(b.container).children).toEqual(["3"]);
-  expect(render(c.container).children).toEqual(["0"]);
+  expect(b.mirror.text()).toBe("3");
+  expect(c.mirror.text()).toBe("0");
   await a.close();
-  a.notify.mockClear();
+  const before = a.commits.length;
+
   registry.set(value, 9);
   await Bun.sleep(0);
-  expect(a.notify).not.toHaveBeenCalled();
-  expect(render(b.container).children).toEqual(["9"]);
+  expect(a.commits).toHaveLength(before);
+  expect(b.mirror.text()).toBe("9");
   await b.close();
   await c.close();
-  registry.set(value, 10);
-  expect(registry.get(value)).toBe(10);
   registry.dispose();
 });
 
-test("keyed moves keep native ids and the new sibling order", async () => {
+test("keyed moves keep node ids, reorder children and drop removed nodes", async () => {
   const List = Gpui.component({
     name: "List",
     model: Schema.Boolean,
@@ -177,30 +168,23 @@ test("keyed moves keep native ids and the new sibling order", async () => {
       h.row((reverse ? ["b", "a"] : ["a", "b", "c"]).map((key) => h.div.key(key).children(key))),
   });
 
-  const scope = Scope.makeUnsafe();
-
-  const { container, root } = Effect.runSync(
-    GpuiHost.mount(List, {}, { notify: () => {} }).pipe(Scope.provide(scope)),
-  );
-  const row = container.children[0]!;
+  const { root, mirror, commits, close } = mountMirrored(List);
+  const row = mirror.nodes.get(mirror.root[0]!)!;
   const [a, b, c] = row.children;
 
   root.send(true);
   await Bun.sleep(0);
-  expect(row.children).toHaveLength(2);
-  expect(row.children[0]).toBe(b!);
-  expect(row.children[1]).toBe(a!);
-  expect(c!.parent).toBeUndefined();
 
-  expect((render(container).children as Element[]).map((child) => child.id)).toEqual([
-    b!.id,
-    a!.id,
-  ]);
+  const moved = mirror.nodes.get(row.id)!;
 
-  await Effect.runPromise(Scope.close(scope, Exit.void));
+  expect(moved.children).toEqual([b!, a!]);
+  expect(commits.at(-1)!.drop).toContain(c!);
+  expect(mirror.nodes.has(c!)).toBe(false);
+  expect(mirror.text()).toBe("ba");
+  await close();
 });
 
-test("patches replace callbacks and remove obsolete props, attributes and styles", async () => {
+test("patches replace props and styles, and stop sending removed ones", async () => {
   const Button = Gpui.component({
     name: "Button",
     model: Schema.Finite,
@@ -209,70 +193,103 @@ test("patches replace callbacks and remove obsolete props, attributes and styles
     init: () => 0,
     update: (_, n) => n,
     view: (h, n) => {
-      const button = h.button(String(n)).on("click", n + 1);
+      const button = h
+        .button(String(n))
+        .id("button")
+        .on("click", n + 1);
 
       return n === 0
         ? button
-            .attr("tooltip", "Click")
-            .prop("disabled", false)
+            .tooltip("Click")
+            .disabled(false)
             .style({ bg: "#101010" })
             .style({ items_center: true })
+            .hover({ bg: "#202020" })
         : button;
     },
   });
 
-  const scope = Scope.makeUnsafe();
+  const { root, mirror, find, fire, close } = mountMirrored(Button);
+  const first = find(byId("button"));
 
-  const { container, root } = Effect.runSync(
-    GpuiHost.mount(Button, {}, { notify: () => {} }).pipe(Scope.provide(scope)),
-  );
+  expect(first.style).toEqual({ bg: "#101010", items_center: true });
 
-  const first = render(container);
+  expect(first.props).toMatchObject({
+    tooltip: "Click",
+    disabled: false,
+    hover_style: { bg: "#202020" },
+  });
 
-  expect(first.bg).toHaveBeenCalledWith("#101010");
-  expect(first.items_center).toHaveBeenCalledWith();
-  expect(first.disabled).toHaveBeenCalledWith(false);
-  expect(first.tooltip).toHaveBeenCalledWith("Click");
-  const cx = { stop_propagation() {} };
-
-  first.click!({}, cx);
+  fire(first, "click");
   await Bun.sleep(0);
-  const next = render(container);
+  const next = find(byId("button"));
 
-  expect(next.children).toEqual(["1"]);
-  expect(next.bg).not.toHaveBeenCalled();
-  expect(next.disabled).not.toHaveBeenCalled();
-  expect(next.tooltip).not.toHaveBeenCalled();
-  first.click!({}, cx);
+  expect(mirror.text(next.id)).toBe("1");
+  expect(next.style).toEqual({});
+  expect(next.props).toEqual({ id: "button" });
+  // The handler changed with the Model: a second click sends 2.
+  fire(next, "click");
   expect(root.model()).toBe(2);
-  await Effect.runPromise(Scope.close(scope, Exit.void));
+  await close();
 });
 
-test("custom tags use supplied factories and detached controls ignore late events", async () => {
-  const Custom = Gpui.component({
-    name: "Custom",
+test("events for detached nodes are ignored", async () => {
+  const Toggle = Gpui.component({
+    name: "Toggle",
     model: Schema.Boolean,
     message: Schema.Boolean,
   }).make({
     init: () => true,
     update: (_, show) => show,
-    view: (h, show) => h.div(show && h.el("custom").on("click", true).children("Show")),
+    view: (h, show) =>
+      h.div(show && h.el("custom").attr("id", "custom").on("click", true).children("Show")),
   });
 
-  const scope = Scope.makeUnsafe();
+  const { root, find, fire, mirror, close } = mountMirrored(Toggle);
+  const custom = find(byId("custom"));
 
-  const { root, container } = Effect.runSync(
-    GpuiHost.mount(Custom, {}, { notify: () => {} }).pipe(Scope.provide(scope)),
-  );
-
-  expect(() => render(container)).toThrow("Unknown GPUI element: custom");
-  const custom = new Element("custom");
-
-  GpuiHost.render(container, { ...factories, custom: () => custom });
-  expect(custom.children).toEqual(["Show"]);
+  expect(custom.tag).toBe("custom");
   root.send(false);
   await Bun.sleep(0);
-  custom.click!({}, { stop_propagation() {} });
+  expect(mirror.nodes.has(custom.id)).toBe(false);
+  fire(custom, "click");
   expect(root.model()).toBe(false);
-  await Effect.runPromise(Scope.close(scope, Exit.void));
+  await close();
+});
+
+test("controlled inputs carry the revision they answer and focus requests", async () => {
+  const Form = Gpui.component({
+    name: "Form",
+    model: Schema.Struct({ text: Schema.String, editing: Schema.Boolean }),
+    message: Schema.String,
+  }).make({
+    init: () => ({ text: "", editing: false }),
+    // The Model upper-cases and caps what the user types.
+    update: (_, text) => ({ text: text.toUpperCase().slice(0, 5), editing: true }),
+    view: (h, model) =>
+      h.input
+        .id("title")
+        .value(model.text)
+        .placeholder("Title")
+        .focused(model.editing)
+        .on("change", (text) => text),
+  });
+
+  const { root, find, fire, commits, close } = mountMirrored(Form);
+  const input = find(byId("title"));
+
+  expect(input.tag).toBe("input");
+  expect(input.events).toEqual(["change"]);
+  expect(input.props).toMatchObject({ value: "", placeholder: "Title", focused: false });
+
+  fire(input, "change", "abcdefg", 1);
+  await Bun.sleep(0);
+
+  const answered = find(byId("title"));
+
+  expect(root.model().text).toBe("ABCDE");
+  expect(answered.props.value).toBe("ABCDE");
+  expect(answered.rev).toBe(1);
+  expect(commits.at(-1)!.requests).toEqual([{ type: "focus", node: input.id }]);
+  await close();
 });
