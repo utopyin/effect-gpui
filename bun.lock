@@ -110,6 +110,16 @@
         "gpui-shell": "^0.1.0",
       },
     },
+    "examples/launcher": {
+      "name": "@example/launcher",
+      "dependencies": {
+        "effect": "4.2.1",
+        "effect-gpui": "workspace:*",
+      },
+      "devDependencies": {
+        "@effect/platform-bun": "4.2.1",
+      },
+    },
   },
   "packages": {
     "@alchemy.run/acme": ["@alchemy.run/acme@2.0.0-beta.88", "", { "dependencies": { "@distilled.cloud/acme": "1.0.0-rc.23" }, "peerDependencies": { "alchemy": "2.0.0-beta.88", "effect": "~4.2.0" } }, "sha512-NqGNJkHllcqmzM0+V8blNavAqOpmaYzO85dGZWXHVeRACSt7BcdtAisTArexTOhtGNWtq8WaWmpBP36SxNNUCA=="],
@@ -291,6 +301,8 @@
     "@example/board": ["@example/board@workspace:examples/board"],
 
     "@example/counter": ["@example/counter@workspace:examples/counter"],
+
+    "@example/launcher": ["@example/launcher@workspace:examples/launcher"],
 
     "@floating-ui/core": ["@floating-ui/core@1.8.0", "", { "dependencies": { "@floating-ui/utils": "^0.2.12" } }, "sha512-0CIZ5itps/8x7BG8dEIhs53BvCUH2PCoogtakwRTut+Arm58sJooJ0AuZhLw2HJYIR5cMLNPBSS728sPho2khQ=="],
 

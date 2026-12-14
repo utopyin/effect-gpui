@@ -69,7 +69,15 @@ export const compile = Effect.fn("compile")(function* <E = never, R = never>(
       target: "browser",
       format: "esm",
       conditions: ["production"],
-      external: ["gpui", "gpui-kit", "gpui-base", "gpui-component", "gpui-fps", "gpui-shell"],
+      external: [
+        "gpui",
+        "gpui-kit",
+        "gpui-base",
+        "gpui-component",
+        "gpui-fps",
+        "gpui-shell",
+        "effect-gpui-desktop",
+      ],
       define: { __EFFECT_GPUI_HOT__: String(hot) },
       outdir: hot ? undefined : outdir,
       metafile: hot,
@@ -174,6 +182,26 @@ export interface Manifest {
   readonly [key: string]: unknown;
 }
 
+/**
+ * Desktop choices fixed before the app's script runs. Needs `effect-gpui-host`
+ * as the app's `shell`. Written as `effect-gpui.json` next to `main.js`.
+ */
+export interface DesktopConfig {
+  /** `"accessory"` hides the Dock icon, for menu bar utilities and launchers. */
+  readonly activation?: "regular" | "accessory";
+  readonly window?: {
+    /** `"panel"` floats above other windows, on every Space, without a title bar. */
+    readonly kind?: "normal" | "panel";
+    readonly width?: number;
+    readonly height?: number;
+    /** Show the window on launch. Defaults to `true`. */
+    readonly visible?: boolean;
+    /** Hide the window when it loses the keyboard. */
+    readonly hideOnBlur?: boolean;
+    readonly background?: "opaque" | "transparent" | "blurred";
+  };
+}
+
 /** A value, or a function that computes it again for every build. */
 export type Dynamic<A> = A | (() => A | PromiseLike<A>);
 
@@ -194,6 +222,8 @@ export interface AppConfig {
   readonly shell?: string;
   /** A square PNG used as the `.app` icon. */
   readonly icon?: string;
+  /** Desktop integration. Requires `effect-gpui-host` as the `shell`. */
+  readonly desktop?: DesktopConfig;
 }
 
 /** Describe an app once for `build`, `dev`, `start`, `check` and `bundle`. */
@@ -249,6 +279,16 @@ const prepareApp = Effect.fnUntraced(function* (app: AppConfig, outdir: string) 
     );
 
     yield* writeIfChanged(path.join(outdir, "gpui-shell.json"), json);
+  }
+
+  if (app.desktop) {
+    const json = yield* Schema.encodeEffect(ManifestJson)(app.desktop).pipe(
+      Effect.mapError(
+        (cause) => new BuildError({ message: "The desktop config isn't valid JSON", cause }),
+      ),
+    );
+
+    yield* writeIfChanged(path.join(outdir, "effect-gpui.json"), json);
   }
 
   if (app.assets) {
