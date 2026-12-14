@@ -67,6 +67,7 @@
     "publish-packages": "bun run build && changeset publish",
     "release": "bun run check && bun run test:lint && bun test && bun run publish-packages",
     "board": "bun run --cwd examples/board dev",
+    "board:shell": "cargo +1.100.1 install gpui-shell --version '=0.13.0' --locked --no-default-features --features gpui-fast,quickjs,components --config 'profile.release.package.gpui-shell.debug-assertions=true' --root examples/board/dist/shell-0.13.0",
     "board:headless": "bun run --cwd examples/board dev --include Api",
     "board:test": "bun run --cwd examples/board test:headless",
     "board:check": "bun run --cwd examples/board check",

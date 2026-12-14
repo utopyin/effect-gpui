@@ -1,6 +1,6 @@
 import { BunRuntime, BunServices } from "@effect/platform-bun";
 import { Effect } from "effect";
-import { defineApp } from "effect-gpui/build";
+import { defineApp, shellVersion } from "effect-gpui/build";
 import * as Cli from "effect-gpui/cli";
 
 // Re-import changed asset modules in the long-running watch process.
@@ -9,6 +9,7 @@ const load = <M>(path: string): Promise<M> => import(`${path}?v=${Bun.file(path)
 const app = defineApp({
   name: "Orbit",
   entry: "main.ts",
+  shell: Bun.which("gpui-shell", { PATH: `../dist/shell-${shellVersion}/bin` }) ?? undefined,
   outdir: "../dist",
   fixtures: { fixture: "../test/shell.ts" },
   icon: "icon.png",

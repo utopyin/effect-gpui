@@ -9,6 +9,29 @@ bun install
 bun run board
 ```
 
+## First drag and drop
+
+The QuickJS just-in-time compiler in GPUI Shell 0.13.0 can stall the first
+drag and drop. To avoid the pause, build a local shell once and restart the
+board. This optional step uses rustup and Rust 1.100.1.
+
+```sh
+bun run board:shell
+bun run board
+```
+
+The build enables debug assertions only for the `gpui-shell` crate. In 0.13.0
+this keeps QuickJS in interpreter mode while the native code stays optimized.
+The `components` feature lets Orbit draw its toolbar behind the macOS window
+buttons. If you see a separate title bar, rerun `bun run board:shell` and
+restart the board.
+
+The board uses the executable in `dist/shell-0.13.0/bin` for development,
+startup and checks. Without it the usual prebuilt shell still works, with the
+possible first-drag pause. Other examples keep their existing runtime.
+
+## Local development
+
 The [Alchemy stack](alchemy.run.ts) connects three private Bun workspaces.
 Each exports its own Alchemy resource and checks `ALCHEMY_DEV` internally.
 
@@ -88,9 +111,10 @@ to close a picker, then Escape again to return to the board.
 Run `bun run build` in `client/`. It runs the `bundle` task from
 `effect-gpui/build`: it builds the app into `dist/app`, wraps it with
 [the icon](client/icon.png) into `dist/bundle/Orbit.app`, then packs that into
-`dist/Orbit.dmg` with an Applications shortcut. The bundle holds no shell
-runtime: the first launch uses an installed GPUI Shell 0.13 or downloads
-v0.13.0. The bundle is unsigned. Sign and notarize it before you share it.
+`dist/Orbit.dmg` with an Applications shortcut. The first launch uses an installed
+GPUI Shell 0.13 or downloads v0.13.0. The bundle does not include the local
+interpreter build, so the first drag can still pause in the packaged app.
+The bundle is unsigned. Sign and notarize it before you share it.
 
 The app is described once in [client/build.ts](client/build.ts). Run
 `bun build.ts --help` in `client/` for the other tasks.
