@@ -114,7 +114,7 @@ test("card gestures distinguish clicks, cancellations and priority-sorted drops"
   const preview = () =>
     find(
       container,
-      (node) => !!(node.props.style as { cursor_grabbing?: boolean } | undefined)?.cursor_grabbing,
+      (node) => (node.props.style as { cursor?: string } | undefined)?.cursor === "grabbing",
     );
 
   const pressed = () => !!container.children[0]?.events?.handlers.mouse_move;

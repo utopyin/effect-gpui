@@ -19,7 +19,7 @@ use gpui_kit::{
     Styled, Subscription, Window, WindowControlArea, canvas, div, img, svg,
     base::{
         Button, Checkbox, CheckboxState, Link, Radio, Switch, Toggle,
-        input::{Input, InputEvent, InputState},
+        input::{Input, InputEditorStyle, InputEvent, InputState},
     },
     component::tooltip::Tooltip,
 };
@@ -32,6 +32,24 @@ use crate::{
     runtime::Message,
     style,
 };
+
+// Resolve the caret inside the styled container, where GPUI has applied
+// inherited text colors. The native input owns blinking, editing and IME.
+#[derive(IntoElement)]
+struct TextField {
+    state: Entity<InputState>,
+    caret: Option<gpui_kit::Hsla>,
+}
+
+impl gpui_kit::RenderOnce for TextField {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let caret = self.caret.unwrap_or_else(|| window.text_style().color);
+        self.state.update(cx, |state, _| {
+            state.set_editor_style(InputEditorStyle { caret, ..Default::default() });
+        });
+        Input::new(&self.state)
+    }
+}
 
 /// One window's Effect UI tree.
 pub struct EffectView {
@@ -342,7 +360,10 @@ impl EffectView {
                 let Some(input) = self.inputs.get(&id) else {
                     return div().into_any_element();
                 };
-                let container = div().id(element_id).child(Input::new(&input.state));
+                let container = div().id(element_id).cursor_text().child(TextField {
+                    state: input.state.clone(),
+                    caret: record.prop("caret_color").and_then(style::color),
+                });
                 wiring.finish_with(container, &record, None, Vec::new(), window, &["change", "submit", "focus", "blur"])
             }
             "svg" => {
@@ -471,6 +492,10 @@ impl Wiring {
     where
         E: StatefulInteractiveElement + Styled + ParentElement + IntoElement + 'static,
     {
+        let element = match record.tag.as_str() {
+            "button" | "link" | "checkbox" | "switch" | "radio" | "toggle" if !record.flag("disabled") => element.cursor_pointer(),
+            _ => element,
+        };
         let mut element = style::apply(element, &record.style);
 
         if let Some(Value::Object(hover)) = record.prop("hover_style") {
