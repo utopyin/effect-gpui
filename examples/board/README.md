@@ -138,12 +138,17 @@ clicks and drops.
   the columns.
 - [Sidebar](client/sidebar.ts) emits navigation events and shares the favorite
   with the toolbar. Hiding the sidebar preserves the favorite.
+- [The write queue](client/optimistic.ts) applies edits immediately, sends one
+  mutation at a time and reapplies queued edits to refreshed rows. Each window
+  has its own queue. The board reads the visible tasks, save status and first
+  failure. It can reopen a newly rejected draft when the editor is free.
+  Hot reload offers interrupted edits for review without resending them.
 
 ## Local services and data
 
 - [The client](client/atoms.ts) uses an Effect `AtomRpc` query and mutation with
-  a shared reactivity key. Successful writes refresh the list. [The view](client/view.ts)
-  subscribes through `UiAtom.share`.
+  a shared reactivity key. Successful writes refresh the list. The queue
+  keeps optimistic changes visible until that refresh settles.
 - [The RPC contract](rpc.ts) validates payloads on both sides. The shell
   manifest permits HTTP POST only to `http://127.0.0.1:4615/rpc`.
 - [The server](server/main.ts) runs Effect RPC with Bun HTTP. The

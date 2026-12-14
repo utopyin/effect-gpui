@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
-import { Change, labels, priorities, stages, Task } from "../rpc.ts";
+import { Change, labels, priorities, stages, type Task } from "../rpc.ts";
 
 export const Stage = Schema.Literals(stages);
 export const Draft = Schema.Struct({
@@ -43,11 +43,6 @@ export const Write = Schema.Struct({
 
 export type Write = typeof Write.Type;
 
-const Pending = Schema.Struct({
-  rows: Schema.Array(Task),
-  writes: Schema.NonEmptyArray(Write),
-});
-
 export const Model = Schema.Struct({
   selected: Schema.NullOr(Schema.Int),
   list: Schema.Boolean,
@@ -55,8 +50,6 @@ export const Model = Schema.Struct({
   filter: Filter,
   byPriority: Schema.Boolean,
   help: Schema.Boolean,
-  pending: Schema.Union([Schema.Literal(false), Pending]),
-  failures: Schema.Array(Write),
 });
 export type State = typeof Model.Type;
 
@@ -82,8 +75,7 @@ export const Message = UiSchema.TaggedEnum({
   Focus: { target: Focus },
   Outside: { position: Schema.Struct({ x: Schema.Finite, y: Schema.Finite }) },
   CancelDrag: {},
-  Stored: {},
-  Failed: {},
+  SaveFailed: { write: Write },
   Favorite: {},
   Review: {},
   Dismiss: {},

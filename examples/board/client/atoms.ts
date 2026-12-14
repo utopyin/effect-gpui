@@ -50,15 +50,3 @@ export type TaskMutation = Atom.Writable<
   Atom.Type<typeof changeTask>,
   { payload: typeof Change.Type; reactivityKeys: typeof reactivityKeys }
 >;
-
-// Invalidation starts a second request. Keep the projection visible until that
-// request settles, so a successful write never flashes the old list or two copies
-// of a new issue. A read failure after commit must not retry the write.
-export function saveTask(query: Atom.Atom<Atom.Type<typeof listTasks>>, mutation: TaskMutation) {
-  return Atom.fn((payload: typeof Change.Type, get) =>
-    Effect.gen(function* () {
-      yield* get.setResult(mutation, { payload, reactivityKeys });
-      yield* Effect.ignore(get.result(query, { suspendOnWaiting: true }));
-    }),
-  );
-}

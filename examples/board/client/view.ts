@@ -1,13 +1,13 @@
 import { Gpui } from "effect-gpui";
-import { AsyncResult, type Atom } from "effect/reactivity";
-import { Component, UiAtom } from "effect/ui";
-import { changeTask, listTasks, saveTask, type TaskMutation } from "./atoms.ts";
+import type { Atom } from "effect/reactivity";
+import { Component } from "effect/ui";
+import { changeTask, listTasks, type TaskMutation } from "./atoms.ts";
 import { Editing, EditorMessage, Input, openEditor } from "./editor.ts";
 import { Pointer, PointerMessage, isDragging } from "./kanban.ts";
 import { shortcut } from "./keyboard.ts";
 import { renderBoard } from "./layout.ts";
 import { Focus, Message, Model, isView, type Draft } from "./model.ts";
-import { apply, project } from "./optimistic.ts";
+import { makeWrites } from "./optimistic.ts";
 import { Favorite } from "./sidebar.ts";
 
 export { Message } from "./model.ts";
@@ -16,55 +16,33 @@ export function makeBoard(
   query: Atom.Atom<Atom.Type<typeof listTasks>>,
   mutation: TaskMutation = changeTask,
 ) {
-  const Write = UiAtom.share(saveTask(query, mutation), { name: "Write" });
-  const Tasks = UiAtom.share(query, { name: "Tasks" });
+  const Writes = makeWrites(query, mutation);
 
   const Board = Gpui.component({
     name: "TaskBoard",
     model: Model,
-    restore: (model) => ({
-      ...model,
-      pending: false as const,
-      // Never replay an interrupted RPC. Keep drafts available for manual review.
-      failures: model.pending
-        ? [
-            ...model.failures,
-            ...model.pending.writes.map((write) => ({ ...write, interrupted: true })),
-          ]
-        : model.failures,
-    }),
     message: Message,
     events: Focus,
     reads: {
-      tasks: Tasks,
+      writes: Writes.state,
+      rejected: {
+        provider: Writes.rejected,
+        onChange: (write) => (write ? Message.SaveFailed({ write }) : undefined),
+      },
       editing: Editing,
       drag: Pointer,
       favorite: Favorite,
-      write: {
-        provider: Write,
-        onChange: (result) =>
-          result.waiting || result._tag === "Initial"
-            ? undefined
-            : result._tag === "Success"
-              ? Message.Stored()
-              : Message.Failed(),
-      },
     },
   });
 
   const enqueue = Board.update("Save", ($, { write }) => {
     const { payload } = write;
-    const { pending } = $.model;
-    const tasks = $.reads.tasks;
-    const rows = pending ? pending.rows : tasks._tag === "Success" ? tasks.value : [];
-    const writes = pending ? ([...pending.writes, write] as const) : ([write] as const);
 
-    const next = $.evolve({
-      pending: { rows: apply(rows, payload, -writes.length), writes },
+    return $.evolve({
       selected: payload._tag === "Delete" || payload._tag === "Create" ? null : payload.id,
-    }).emit(Focus.Workspace());
-
-    return pending ? next : next.run(Write.set(payload));
+    })
+      .run(Writes.enqueue(write))
+      .emit(Focus.Workspace());
   });
 
   return Board.make({
@@ -72,8 +50,6 @@ export function makeBoard(
       selected: null,
       list: false,
       help: false,
-      pending: false,
-      failures: [],
       sidebar: true,
       filter: "All issues",
       byPriority: false,
@@ -81,16 +57,15 @@ export function makeBoard(
     update: ($, message) => {
       const { model } = $;
 
-      const { editing, drag, tasks } = $.reads;
-      const { pending, failures } = model;
-      const rows = pending ? pending.rows : tasks._tag === "Success" ? tasks.value : [];
+      const {
+        editing,
+        drag,
+        writes: { tasks, saving, failure },
+      } = $.reads;
+      const rows = tasks._tag === "Success" ? tasks.value : [];
 
-      const open = (
-        draft: Draft,
-        failed = false,
-        changes: Partial<Pick<typeof model, "pending" | "failures">> = {},
-      ) =>
-        $.evolve({ selected: draft.id, ...changes })
+      const open = (draft: Draft, failed = false) =>
+        $.evolve({ selected: draft.id })
           .run(openEditor(draft, failed))
           .emit(Focus.Title({ value: draft.title }));
 
@@ -121,51 +96,19 @@ export function makeBoard(
             : $.evolve({ selected: message.id });
         case "RequestDelete":
           return $.run(Input.set(EditorMessage.Delete({ id: message.id })));
-        case "Stored":
-        case "Failed": {
-          if (!pending) return model;
-
-          const [finished, next, ...rest] = pending.writes;
-          const failed = message._tag === "Failed";
-
-          // Rebase the remaining edits on the latest server rows. Only the head
-          // ever owns the mutation atom, so rapid edits can't cancel one another.
-          if (next) {
-            const writes = [next, ...rest] as const;
-
-            return $.evolve({
-              pending: {
-                rows: tasks._tag === "Success" ? project(tasks.value, writes) : rows,
-                writes,
-              },
-              failures: failed ? [...failures, finished] : failures,
-            }).run(Write.set(next.payload));
-          }
-
-          if (!failed) return $.evolve({ pending: false });
-
-          if (
-            finished.payload._tag !== "Delete" &&
-            finished.draft &&
-            !editing &&
-            !drag &&
-            !model.help
-          ) {
-            return open(finished.draft, true, { pending: false });
-          }
-
-          return $.evolve({ pending: false, failures: [...failures, finished] });
+        case "SaveFailed": {
+          const { write } = message;
+          if (!write.draft || editing || drag || model.help) return model;
+          return open(write.draft, true).run(Writes.dismiss(write));
         }
         case "Dismiss":
-          return $.evolve({ failures: failures.slice(1) }).emit(Focus.Workspace());
-        case "Review": {
-          const draft = failures[0]?.draft;
-          if (!draft || editing) return model;
-          return open(draft, false, { failures: failures.slice(1) });
-        }
+          return failure ? $.run(Writes.dismiss(failure)).emit(Focus.Workspace()) : model;
+        case "Review":
+          if (!failure?.draft || editing) return model;
+          return open(failure.draft).run(Writes.dismiss(failure));
         case "Reload":
-          if (pending) return model;
-          return $.run(Tasks.refresh()).emit(Focus.Workspace());
+          if (saving) return model;
+          return $.run(Writes.refresh()).emit(Focus.Workspace());
         case "Outside": {
           if (!drag || !isDragging(drag, message.position)) return model;
 
@@ -218,16 +161,14 @@ export function makeBoard(
       }
     },
     view: (h, model) => {
-      const { tasks, editing, favorite, drag } = h.reads;
-      const { pending, failures } = model;
-
-      return renderBoard(h, model, pending ? AsyncResult.success(pending.rows) : tasks, {
-        failure: failures[0],
-        pending: !!pending,
+      const {
+        writes: { tasks, saving, failure },
         editing,
         favorite,
         drag,
-      });
+      } = h.reads;
+
+      return renderBoard(h, model, tasks, { failure, pending: saving, editing, favorite, drag });
     },
   }).pipe(Component.provide([Pointer]));
 }

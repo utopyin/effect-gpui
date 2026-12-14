@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
 import { Effect, Exit, Scope } from "effect";
-import { GpuiHost } from "effect-gpui";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { Input, EditorMessage, session } from "../client/editor.ts";
 import { Focus } from "../client/model.ts";
+import { saving } from "../client/optimistic.ts";
 import { makeBoard, Message } from "../client/view.ts";
 import type { Task } from "../rpc.ts";
-import { click, press, pointer, find, button } from "./controls.ts";
+import { mountBoard, click, press, pointer, find, button } from "./controls.ts";
 
 const rows: ReadonlyArray<Task> = [
   { id: 1, title: "First", stage: "Backlog", priority: "Low", label: "Design" },
@@ -20,9 +20,7 @@ function mount() {
   const board = makeBoard(Atom.make(AsyncResult.success(rows)));
 
   const { root, container, registry } = Effect.runSync(
-    GpuiHost.mount(board, {}, { notify: () => {}, onEmit: (target) => targets.push(target) }).pipe(
-      Scope.provide(scope),
-    ),
+    mountBoard(board, (target) => targets.push(target)).pipe(Scope.provide(scope)),
   );
 
   return {
@@ -146,7 +144,7 @@ test("card gestures distinguish clicks, cancellations and priority-sorted drops"
 
   key("escape");
   pointer(container, "mouse_up", "Active", null);
-  expect(view.root.model()?.pending).toBe(false);
+  expect(view.registry.get(saving)).toBe(false);
   await Bun.sleep(0);
   expect(pressed()).toBe(false);
   expect(preview()).toBeUndefined();
@@ -155,7 +153,7 @@ test("card gestures distinguish clicks, cancellations and priority-sorted drops"
   await Bun.sleep(0);
   press(container, 1);
   pointer(container, "mouse_up", "Backlog", null);
-  expect(view.root.model()?.pending).toBe(false);
+  expect(view.registry.get(saving)).toBe(false);
   await Bun.sleep(0);
   expect(pressed()).toBe(false);
   expect(preview()).toBeUndefined();

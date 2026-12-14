@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
-import type { GpuiHost } from "effect-gpui";
+import type { AtomRegistry } from "effect/reactivity";
+import { GpuiHost } from "effect-gpui";
+import type { Focus } from "../client/model.ts";
+import type { Board } from "../client/view.ts";
 import type { Task } from "../rpc.ts";
+
+export function mountBoard(
+  board: typeof Board,
+  focus: (target: typeof Focus.Type) => void,
+  restored?: AtomRegistry.AtomRegistry,
+) {
+  return GpuiHost.mount(board, {}, { registry: restored, notify: () => {}, onEmit: focus });
+}
 
 export function find(
   node: GpuiHost.Node,

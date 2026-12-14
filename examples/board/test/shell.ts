@@ -47,19 +47,11 @@ const tasks: ReadonlyArray<Task> = [
   },
 ];
 
-// Hold each simulated RPC open until the native window renders the optimistic change.
 let afterFrame: (() => void) | undefined;
 const issues = Atom.make(AsyncResult.success(tasks));
 
 const changes = Atom.fn(({ payload }: { payload: typeof Change.Type }, get) =>
-  Effect.gen(function* () {
-    yield* Effect.promise(
-      () =>
-        new Promise<void>((resolve) => {
-          afterFrame = resolve;
-        }),
-    );
-
+  Effect.sync(() => {
     if (payload._tag !== "Move") throw new Error("Unexpected native fixture mutation");
 
     const result = get(issues);

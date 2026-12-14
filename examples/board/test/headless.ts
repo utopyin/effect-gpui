@@ -1,11 +1,11 @@
 import { Effect, Exit, Scope } from "effect";
-import { GpuiHost } from "effect-gpui";
 import { AtomRegistry } from "effect/reactivity";
 import assert from "node:assert/strict";
 import { changeTask, listTasks, reactivityKeys } from "../client/atoms.ts";
 import { Input, EditorMessage } from "../client/editor.ts";
+import { saving } from "../client/optimistic.ts";
 import { Board, Message } from "../client/view.ts";
-import { find, click, button, press, pointer } from "./controls.ts";
+import { mountBoard, find, click, button, press, pointer } from "./controls.ts";
 
 async function until(description: string, ready: () => boolean) {
   const deadline = Date.now() + 5000;
@@ -33,16 +33,9 @@ const scope = Scope.makeUnsafe();
 let input = "";
 
 const { container, root, registry } = Effect.runSync(
-  GpuiHost.mount(
-    Board,
-    {},
-    {
-      notify: () => {},
-      onEmit: (target) => {
-        input = target._tag === "Workspace" ? "" : (target.value ?? input);
-      },
-    },
-  ).pipe(Scope.provide(scope)),
+  mountBoard(Board, (target) => {
+    input = target._tag === "Workspace" ? "" : (target.value ?? input);
+  }).pipe(Scope.provide(scope)),
 );
 
 function card(name: string) {
@@ -87,7 +80,7 @@ try {
   assert.equal(button(container, "Create issue").props.disabled, true);
   for (let i = 1; i <= title.length; i++) await draft(title.slice(0, i));
   click(container, "Create issue");
-  await until("create", () => !root.model()?.pending && !input && inColumn(title, "Backlog"));
+  await until("create", () => !registry.get(saving) && !input && inColumn(title, "Backlog"));
   const issue = card(title)!;
   click(container, issue.attrs.get("accessibility_label")!);
   await until("edit", () => input === title);
@@ -101,7 +94,7 @@ try {
   click(container, "Save changes");
   await until("rename", () => !input && !!card(renamed));
   await key("2");
-  await until("active", () => !root.model()?.pending && inColumn(renamed, "In Progress"));
+  await until("active", () => !registry.get(saving) && inColumn(renamed, "In Progress"));
   const rows = await readTasks();
   const id = rows.find((task) => task.title === renamed)!.id;
   const done = rows.filter((task) => task.stage === "Done");
@@ -111,7 +104,7 @@ try {
     await Bun.sleep(0);
     pointer(container, "mouse_move", "Done", beforeId);
     pointer(container, "mouse_up", "Done", beforeId);
-    await until("drop", () => !root.model()?.pending);
+    await until("drop", () => !registry.get(saving));
   };
 
   await drop(done[0]?.id ?? null);
@@ -142,7 +135,7 @@ try {
   click(container, "Delete");
   await until("confirmation", () => !!find(container, (n) => n.text === "Delete issue"));
   click(container, "Delete issue");
-  await until("delete", () => !root.model()?.pending && !card(renamed));
+  await until("delete", () => !registry.get(saving) && !card(renamed));
   assert(!(await readTasks()).some((task) => task.title === renamed));
 
   console.log(
