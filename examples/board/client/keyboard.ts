@@ -1,3 +1,4 @@
+import type { Gpui } from "effect-gpui";
 import { stages, type Task } from "../rpc.ts";
 import { Message, matches, visibleIssues, type State } from "./model.ts";
 
@@ -24,6 +25,43 @@ function neighbour(rows: ReadonlyArray<Task>, current: Task | undefined, key: st
   return ordered[ordered.indexOf(current) + (key === "up" || key === "k" ? -1 : 1)] ?? current;
 }
 
+const navigation = ["up", "down", "left", "right", "j", "k"];
+
+/**
+ * The keys the workspace takes. Every other key reaches the focused control.
+ * While the editor is open it takes only Escape, and Enter while the
+ * workspace itself has the keyboard, as it does under a delete confirmation.
+ */
+export function workspaceKeys(editing: boolean): Gpui.KeyFilter {
+  const keys = editing
+    ? ["escape", "enter"]
+    : [
+        ...navigation,
+        "?",
+        "shift-/",
+        "escape",
+        "r",
+        "cmd-r",
+        "ctrl-r",
+        "[",
+        "p",
+        "v",
+        "c",
+        "cmd-n",
+        "ctrl-n",
+        "enter",
+        "e",
+        "backspace",
+        "delete",
+        "1",
+        "2",
+        "3",
+      ];
+
+  // A tab-focused button owns Enter.
+  return { keys: [...keys, "f11"], own: ["enter"], held: navigation };
+}
+
 // Map keyboard and pointer actions to the same board messages.
 export function shortcut(key: string, model: State, rows: ReadonlyArray<Task>) {
   if (key === "?" || key === "shift-/" || (model.help && key === "escape")) return Message.Help();
@@ -37,7 +75,7 @@ export function shortcut(key: string, model: State, rows: ReadonlyArray<Task>) {
 
   const selected = rows.find((row) => row.id === model.selected && matches(row, model.filter));
 
-  if (["up", "down", "left", "right", "j", "k"].includes(key)) {
+  if (navigation.includes(key)) {
     const visible = visibleIssues(rows, model).filter((task) => task.id > 0);
     return Message.Select({ id: neighbour(visible, selected, key)?.id ?? null });
   }

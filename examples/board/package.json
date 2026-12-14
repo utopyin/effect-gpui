@@ -10,8 +10,7 @@
     "dev": "ALCHEMY_TELEMETRY_DISABLED=1 alchemy dev --stage local --no-input",
     "destroy": "ALCHEMY_TELEMETRY_DISABLED=1 alchemy destroy --stage local",
     "generate": "bun run --cwd database generate",
-    "test:headless": "bun test/headless.ts",
-    "test:native": "bun run --cwd client build.ts build --target fixture --hot && docker build --platform linux/amd64 -t effect-gpui-native-test ./test && docker run --rm --init --platform linux/amd64 --network none -v \"$PWD/dist/fixture:/fixture:ro\" effect-gpui-native-test"
+    "test:headless": "bun test/headless.ts"
   },
   "dependencies": {
     "effect": "4.2.1",

@@ -104,7 +104,18 @@ function render(h: H, filter: Filter, list: boolean, favorite: boolean, locked: 
       h.div.style({ flex_1: true }),
       tool(h, "Keyboard shortcuts", "keyboard", Message.Help(), locked),
     ),
-    h.el("fade").prop("style", { w: hairline, flex_none: true }),
+    // The rail divider fades in from the top of the window.
+    h.div.style({
+      w: hairline,
+      flex_none: true,
+      bg: {
+        angle: 180,
+        stops: [
+          ["#FFFFFF00", 0],
+          ["#FFFFFF0D", 0.12],
+        ],
+      },
+    }),
     h.column.style({ flex_1: true, min_w: 0, px: 10, pb: 10 }).children(
       h.row
         .style({

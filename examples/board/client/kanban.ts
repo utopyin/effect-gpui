@@ -281,11 +281,11 @@ function issues(
 
     let button = h.button
       .key(String(task.id))
-      .attr("accessibility_label", `Edit ${code(task.id)}`)
-      .prop("disabled", disabled)
-      .prop("tab_stop", !disabled)
-      .prop("focus", focused)
-      .prop("hover", hover)
+      .label(`Edit ${code(task.id)}`)
+      .disabled(disabled)
+      .tabStop(!disabled)
+      .focusStyle(focused)
+      .hover(hover)
       .on("click", Message.Edit({ id: task.id }))
       .style({
         flex_none: true,
@@ -395,7 +395,7 @@ function issues(
             h.div.style({ text_color: dim }).children(String(items.length)),
             h.div.style({ flex_1: true }),
             control(h, `New issue in ${stage}`, create, locked)
-              .prop("tooltip", `New issue in ${stageName[stage]}`)
+              .tooltip(`New issue in ${stageName[stage]}`)
               .style({ px: 0, size: 26, rounded: 13 })
               .children(icon(h, "plus", dim, 14)),
           ),

@@ -37,8 +37,8 @@ const Session = Schema.Struct({
 
 const closed = { draft: null, deleting: null, failed: false };
 
-// The native input outlives the dialog. Restore its text from the same atom
-// the editor reads, including a draft hidden behind a delete confirmation.
+// Hot reload restores an open draft, including one hidden behind a delete
+// confirmation.
 export const session = Atom.make<typeof Session.Type>(closed).pipe(
   Atom.serializable({ key: "Orbit.Editor", schema: Session }),
 );
@@ -67,6 +67,7 @@ const Message = UiSchema.TaggedEnum({
   Escape: {},
   Delete: { id: Schema.Int },
   Confirm: {},
+  Refocus: {},
 });
 
 type H = Gpui.H<typeof Message.Type>;
@@ -95,8 +96,8 @@ export const IssueEditor = Gpui.component({
   },
 }).make({
   init: () => ({ picker: null }),
-  // A native submit can follow the last edit before the next render. Deliver
-  // every input synchronously so neither event can overwrite the other.
+  // The board forwards Escape, Enter and Delete. Deliver each synchronously so
+  // a key can't overwrite the previous one before the next render.
   subscriptions: () => [
     Subscription.direct<null, typeof Message.Type, AtomRegistry.AtomRegistry>(
       "native",
@@ -141,6 +142,8 @@ export const IssueEditor = Gpui.component({
         return draft && deleting === null && draft.title !== message.title
           ? $.run(Editor.set({ ...current, draft: { ...draft, title: message.title } }))
           : $.model;
+      case "Refocus":
+        return draft && deleting === null ? $.emit(focus(Focus.Title({}))) : $.model;
       case "Pick":
         return $.evolve({ picker: $.model.picker === message.field ? null : message.field }).emit(
           focus(Focus.Title({})),
@@ -169,15 +172,9 @@ export const IssueEditor = Gpui.component({
     const { draft, deleting, failed } = h.reads.editor;
 
     if (draft && deleting === null) return backdrop(h).children(editor(h, draft, picker, failed));
+    if (deleting !== null) return backdrop(h).children(confirmDelete(h, deleting));
 
-    // GPUI moves focus using the previous frame. Keep the retained input
-    // last while closed so the opening shortcut can focus it immediately.
-    const hidden = h.column
-      .id("title-target")
-      .style({ absolute: true, size: 1, opacity: 0, overflow_hidden: true })
-      .children(h.el("title"));
-
-    return deleting === null ? hidden : backdrop(h).children(confirmDelete(h, deleting), hidden);
+    return h.div.style({ absolute: true, size: 0 });
   },
 });
 
@@ -212,82 +209,99 @@ function editor(h: H, form: Draft, picker: typeof Field.Type | null, failed: boo
       border_color: active ? "#404046" : dialogEdge,
     }) as const;
 
-  return dialog(h, 610).children(
-    h.row
-      .style({ px: 18, pt: 14, gap: 7, items_center: true, text_color: dim, ...type.title })
-      .children(
-        icon(h, "engineering", gold),
-        "Engineering",
-        icon(h, "chevron", faint, 12),
-        h.div.style({ text_color: ink }).children(form.id === null ? "New issue" : code(form.id)),
-        h.div.style({ flex_1: true }),
-        control(h, "Close", Message.Cancel()).style({ px: 4 }).children(icon(h, "close")),
-      ),
-    h.column.style({ px: 18, py: 14, gap: 13 }).children(
-      h.column.id("title-target").children(
-        h.el("title").attr("accessibility_label", "Issue title").prop("style", {
-          font_family: family,
-          text_size: 17,
-          font_weight: 500,
-          text_color: ink,
-          w_full: true,
-          h: 34,
-          py: 5,
-          bg: panel,
-        }),
-      ),
-      form.title.trim().length > 120 &&
-        h.div.style({ text_color: "#FF9898" }).children("Use at most 120 characters."),
-      h.row.style({ gap: 6, items_center: true, flex_wrap: true }).children(
-        stages.map((stage) =>
-          control(h, stage, Message.Stage({ stage }))
-            .style(option(form.stage === stage))
-            .children(icon(h, stage, status[stage], 14), stageName[stage]),
+  // A click on empty dialog space puts the keyboard back in the title.
+  return dialog(h, 610)
+    .on("mouse_up", Message.Refocus())
+    .children(
+      h.row
+        .style({ px: 18, pt: 14, gap: 7, items_center: true, text_color: dim, ...type.title })
+        .children(
+          icon(h, "engineering", gold),
+          "Engineering",
+          icon(h, "chevron", faint, 12),
+          h.div.style({ text_color: ink }).children(form.id === null ? "New issue" : code(form.id)),
+          h.div.style({ flex_1: true }),
+          control(h, "Close", Message.Cancel()).style({ px: 4 }).children(icon(h, "close")),
         ),
-        control(h, "Change priority", Message.Pick({ field: "priority" }))
-          .style(option(picker === "priority"))
-          .children(priority(h, form.priority), form.priority, icon(h, "down", dim, 12)),
-        control(h, "Change label", Message.Pick({ field: "label" }))
-          .style(option(picker === "label"))
-          .children(label(h, form.label), icon(h, "down", dim, 12)),
-      ),
-      picker &&
-        h.row
+      h.column.style({ px: 18, py: 14, gap: 13 }).children(
+        h.input
+          .id("title")
+          .label("Issue title")
+          .placeholder("Issue title")
+          .value(form.title)
+          .on("change", (title) => Message.Draft({ title }))
+          .on("submit", Message.Submit())
           .style({
-            gap: 6,
-            pt: 11,
-            border_t: hairline,
-            border_color: edge,
-            items_center: true,
-            flex_wrap: true,
-          })
-          .children(
-            picker === "priority"
-              ? priorities.map((value) =>
-                  control(h, value, Message.Priority({ priority: value }))
-                    .style(option(form.priority === value))
-                    .children(priority(h, value), value),
-                )
-              : labels.map((value) =>
-                  control(h, value, Message.Label({ label: value }))
-                    .style(option(form.label === value))
-                    .children(label(h, value)),
-                ),
+            font_family: family,
+            text_size: 17,
+            font_weight: 500,
+            text_color: ink,
+            w_full: true,
+            h: 34,
+            py: 5,
+            bg: panel,
+          }),
+        form.title.trim().length > 120 &&
+          h.div.style({ text_color: "#FF9898" }).children("Use at most 120 characters."),
+        h.row.style({ gap: 6, items_center: true, flex_wrap: true }).children(
+          stages.map((stage) =>
+            control(h, stage, Message.Stage({ stage }))
+              .style(option(form.stage === stage))
+              .children(icon(h, stage, status[stage], 14), stageName[stage]),
           ),
-      failed &&
-        h.div.style({ text_color: "#F08B88" }).children("Could not save your changes. Try again."),
-    ),
-    h.row
-      .style({ px: 18, py: 12, gap: 8, items_center: true, border_t: hairline, border_color: edge })
-      .children(
-        form.id !== null &&
-          control(h, "Delete", Message.Delete({ id: form.id })).children(
-            icon(h, "trash"),
-            "Delete",
-          ),
-        h.div.style({ flex_1: true }),
-        control(h, "Cancel", Message.Cancel()).children("Cancel"),
-        primary(h, save, Message.Submit(), !valid(form.title)).children(save),
+          control(h, "Change priority", Message.Pick({ field: "priority" }))
+            .style(option(picker === "priority"))
+            .children(priority(h, form.priority), form.priority, icon(h, "down", dim, 12)),
+          control(h, "Change label", Message.Pick({ field: "label" }))
+            .style(option(picker === "label"))
+            .children(label(h, form.label), icon(h, "down", dim, 12)),
+        ),
+        picker &&
+          h.row
+            .style({
+              gap: 6,
+              pt: 11,
+              border_t: hairline,
+              border_color: edge,
+              items_center: true,
+              flex_wrap: true,
+            })
+            .children(
+              picker === "priority"
+                ? priorities.map((value) =>
+                    control(h, value, Message.Priority({ priority: value }))
+                      .style(option(form.priority === value))
+                      .children(priority(h, value), value),
+                  )
+                : labels.map((value) =>
+                    control(h, value, Message.Label({ label: value }))
+                      .style(option(form.label === value))
+                      .children(label(h, value)),
+                  ),
+            ),
+        failed &&
+          h.div
+            .style({ text_color: "#F08B88" })
+            .children("Could not save your changes. Try again."),
       ),
-  );
+      h.row
+        .style({
+          px: 18,
+          py: 12,
+          gap: 8,
+          items_center: true,
+          border_t: hairline,
+          border_color: edge,
+        })
+        .children(
+          form.id !== null &&
+            control(h, "Delete", Message.Delete({ id: form.id })).children(
+              icon(h, "trash"),
+              "Delete",
+            ),
+          h.div.style({ flex_1: true }),
+          control(h, "Cancel", Message.Cancel()).children("Cancel"),
+          primary(h, save, Message.Submit(), !valid(form.title)).children(save),
+        ),
+    );
 }

@@ -2,7 +2,7 @@ import { Schema } from "effect";
 import { Atom } from "effect/reactivity";
 import { UiAtom, UiSchema } from "effect/ui";
 import { Gpui } from "effect-gpui";
-import { app } from "effect-gpui/shell";
+import { app } from "effect-gpui/app";
 
 const count = Atom.make(0).pipe(Atom.serializable({ key: "Count", schema: Schema.Finite }));
 const Count = UiAtom.share(count, { name: "Count", schema: Schema.Finite });
