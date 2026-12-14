@@ -65,6 +65,7 @@ impl Emitter {
             name: name.into(),
             payload,
             rev: None,
+            seq: None,
         }));
     }
 }

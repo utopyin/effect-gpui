@@ -35,6 +35,8 @@ const BUDGET: Duration = Duration::from_secs(5);
 const STARTUP_BUDGET: Duration = Duration::from_secs(30);
 /// How long `dispose` may take before a reload or shutdown goes ahead anyway.
 const DISPOSE_BUDGET: Duration = Duration::from_secs(2);
+/// How long due timers may run before the event loop reads its inbox.
+const SLICE: Duration = Duration::from_millis(8);
 const MEMORY_LIMIT: usize = 512 * 1024 * 1024;
 const STACK_SIZE: usize = 8 * 1024 * 1024;
 
@@ -50,6 +52,9 @@ pub trait Host: Send + Sync + 'static {
     /// An asynchronous host call such as `http.fetch`. Settle it with
     /// `reply` from any thread.
     fn start(&self, name: &str, args: Json, reply: Reply);
+    /// The app has handled the event with this sequence number and run
+    /// what it started, so the window can replay the keys it held.
+    fn answered(&self, _seq: u64) {}
     /// A line from `console`.
     fn log(&self, level: &str, message: &str) {
         eprintln!("[{level}] {message}");
@@ -88,20 +93,26 @@ impl Reply {
 pub struct JsThread {
     inbox: Sender<Message>,
     thread: Option<JoinHandle<()>>,
+    finished: Receiver<()>,
 }
 
 impl JsThread {
     pub fn spawn(source: String, host: Arc<dyn Host>) -> Self {
         let (inbox, receiver) = mpsc::channel();
+        let (done, finished) = mpsc::channel();
         let sender = inbox.clone();
         let thread = std::thread::Builder::new()
             .name("effect-js".into())
             .stack_size(STACK_SIZE + 1024 * 1024)
-            .spawn(move || run(source, host, sender, receiver))
+            .spawn(move || {
+                run(source, host, sender, receiver);
+                let _ = done.send(());
+            })
             .expect("failed to start the JS thread");
         Self {
             inbox,
             thread: Some(thread),
+            finished,
         }
     }
 
@@ -111,6 +122,13 @@ impl JsThread {
 
     pub fn send(&self, message: Message) {
         let _ = self.inbox.send(message);
+    }
+
+    /// Asks the application to dispose and waits until it has, or until
+    /// the disposal budget and a margin have passed.
+    pub fn shutdown_within_budget(&self) {
+        let _ = self.inbox.send(Message::Shutdown);
+        let _ = self.finished.recv_timeout(DISPOSE_BUDGET + BUDGET);
     }
 
     /// Disposes the application and waits for the thread to finish.
@@ -130,9 +148,15 @@ impl Drop for JsThread {
 
 fn run(source: String, host: Arc<dyn Host>, inbox: Sender<Message>, receiver: Receiver<Message>) {
     let mut session = Session::start(&source, host.clone(), inbox.clone());
+    let mut answer: Option<u64> = None;
 
     loop {
         let next = session.as_mut().map_or(None, Session::settle);
+        // Answer after settling, so the commit and focus requests the event
+        // caused reach the window before it replays held keys.
+        if let Some(seq) = answer.take() {
+            host.answered(seq);
+        }
         let message = match next {
             Some(deadline) => {
                 let wait = deadline.saturating_duration_since(Instant::now());
@@ -150,6 +174,7 @@ fn run(source: String, host: Arc<dyn Host>, inbox: Sender<Message>, receiver: Re
                 if let Some(session) = &mut session {
                     session.dispatch(&event);
                 }
+                answer = event.seq.or(answer);
             }
             Message::Settle { id, ok, json } => {
                 if let Some(session) = &mut session {
@@ -202,6 +227,11 @@ impl Session {
     }
 
     fn try_start(source: &str, host: Arc<dyn Host>, inbox: Sender<Message>) -> Result<Self, String> {
+        // Node ids start at `session << 32`, so an event the UI sent for the
+        // previous runtime's tree can't reach a node of this one.
+        static SESSIONS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let number = SESSIONS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+
         let runtime = Runtime::new().map_err(|error| error.to_string())?;
         runtime.set_memory_limit(MEMORY_LIMIT);
         runtime.set_max_stack_size(STACK_SIZE);
@@ -221,7 +251,7 @@ impl Session {
         };
 
         session.enter(STARTUP_BUDGET, |ctx| -> Result<(), String> {
-            install(&ctx, host.clone(), inbox).map_err(|error| error.to_string())?;
+            install(&ctx, host.clone(), inbox, number).map_err(|error| error.to_string())?;
             ctx.eval::<(), _>(PRELUDE).catch(&ctx).map_err(describe)?;
             ctx.eval::<(), _>(WEB).catch(&ctx).map_err(describe)?;
             let evaluated = Module::evaluate(ctx.clone(), "main.js", source)
@@ -255,10 +285,12 @@ impl Session {
         result
     }
 
-    /// Runs microtasks and due timers until nothing is ready. Answers the next
-    /// timer's deadline, if any.
+    /// Runs microtasks and due timers until nothing is ready, or for at most
+    /// a time slice. Answers the next timer's deadline, if any: `now` when the
+    /// slice ran out, so the event loop reads its inbox before more timers.
     fn settle(&mut self) -> Option<Instant> {
         let host = self.host.clone();
+        let slice = Instant::now() + SLICE;
         loop {
             let next = self.enter(BUDGET, |ctx| {
                 drain(&ctx, &*host);
@@ -274,6 +306,11 @@ impl Session {
                 }
             });
             if next == 0.0 {
+                // A timer that keeps rescheduling itself must not starve
+                // events, reloads and shutdown.
+                if Instant::now() >= slice {
+                    return Some(Instant::now());
+                }
                 continue;
             }
             self.enter(BUDGET, |ctx| drain(&ctx, &*host));
@@ -451,8 +488,9 @@ fn describe_value(value: Value<'_>) -> String {
 }
 
 /// Installs `__native`, which the prelude wraps.
-fn install(ctx: &Ctx<'_>, host: Arc<dyn Host>, inbox: Sender<Message>) -> rquickjs::Result<()> {
+fn install(ctx: &Ctx<'_>, host: Arc<dyn Host>, inbox: Sender<Message>, session: u64) -> rquickjs::Result<()> {
     let native = Object::new(ctx.clone())?;
+    native.set("session", session as f64)?;
 
     let log_host = host.clone();
     native.set(

@@ -20,6 +20,7 @@ use serde_json::{Value as Json, json};
 
 use crate::{
     config::{Activation, Background, Config, WindowKind},
+    gate,
     protocol::Commit,
     registry::Registry,
     runtime::{self, JsThread, Message, Reply},
@@ -34,6 +35,8 @@ pub enum UiMessage {
     Commit(Commit),
     Failed(Option<String>),
     Op(UiOp),
+    /// The app answered the key press or click with this sequence number.
+    Answered(u64),
 }
 
 /// The [`runtime::Host`] for a windowed application.
@@ -49,6 +52,10 @@ impl runtime::Host for WindowHost {
 
     fn failed(&self, error: Option<String>) {
         let _ = self.ui.send_blocking(UiMessage::Failed(error));
+    }
+
+    fn answered(&self, seq: u64) {
+        let _ = self.ui.send_blocking(UiMessage::Answered(seq));
     }
 
     fn call(&self, name: &str, args: Json) -> Result<Json, String> {
@@ -67,9 +74,11 @@ struct AppAssets {
 
 impl AssetSource for AppAssets {
     fn load(&self, path: &str) -> gpui_kit::Result<Option<Cow<'static, [u8]>>> {
-        let file = self.dir.join(path);
-        if file.starts_with(&self.dir) && file.is_file() {
-            return Ok(Some(Cow::Owned(std::fs::read(file)?)));
+        // `dir` is canonical. Resolving `..` and links keeps loads inside it.
+        if let Ok(file) = self.dir.join(path).canonicalize() {
+            if file.starts_with(&self.dir) && file.is_file() {
+                return Ok(Some(Cow::Owned(std::fs::read(file)?)));
+            }
         }
         gpui_kit::assets::Assets.load(path)
     }
@@ -140,6 +149,15 @@ fn start(cx: &mut App, config: Config, dir: PathBuf, source: String, watch: bool
             }
             let effect = cx.new(|_| EffectView::new(events, registry));
             *view.borrow_mut() = Some(effect.clone());
+
+            // Hold keys typed while the app answers a key press or click.
+            let gate = effect.read(cx).gate.clone();
+            cx.intercept_keystrokes(move |event, _, cx| {
+                if gate.borrow_mut().intercept(&event.keystroke) {
+                    cx.stop_propagation();
+                }
+            })
+            .detach();
             cx.new(|cx| {
                 cx.observe_window_activation(window, move |_, window, cx| {
                     on_activation(window.is_window_active(), hide_on_blur, cx);
@@ -161,8 +179,10 @@ fn start(cx: &mut App, config: Config, dir: PathBuf, source: String, watch: bool
     let js = Rc::new(js);
     cx.on_app_quit({
         let js = js.clone();
+        // Run the app's finalizers before the process exits. Disposal has
+        // its own budget, so a stuck finalizer can't hold the quit for long.
         move |_| {
-            js.send(Message::Shutdown);
+            js.shutdown_within_budget();
             async {}
         }
     })
@@ -196,6 +216,12 @@ fn start(cx: &mut App, config: Config, dir: PathBuf, source: String, watch: bool
                     view.update(cx, |view, cx| view.fail(failure, cx));
                 }
                 UiMessage::Op(op) => run_op(op, cx),
+                UiMessage::Answered(seq) => {
+                    let gate = view.read(cx).gate.clone();
+                    if gate.borrow_mut().answered(seq) {
+                        let _ = handle.update(cx, |_, window, cx| gate::release(&gate, window, cx));
+                    }
+                }
             });
         }
     })

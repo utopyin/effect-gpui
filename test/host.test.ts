@@ -293,3 +293,35 @@ test("controlled inputs carry the revision they answer and focus requests", asyn
   expect(commits.at(-1)!.requests).toEqual([{ type: "focus", node: input.id }]);
   await close();
 });
+
+test("an input edit the Model rejects goes back to the Model's value", async () => {
+  const Capped = Gpui.component({
+    name: "Capped",
+    model: Schema.String,
+    message: Schema.String,
+  }).make({
+    init: () => "abc",
+    // Anything over three characters is refused, so no patch runs.
+    update: ($, text) => (text.length > 3 ? $.model : text),
+    view: (h, text) =>
+      h.input
+        .id("capped")
+        .value(text)
+        .on("change", (next) => next),
+  });
+
+  const { root, find, fire, commits, close } = mountMirrored(Capped);
+  const input = find(byId("capped"));
+  const before = commits.length;
+
+  fire(input, "change", "abcd", 1);
+  await Bun.sleep(1);
+
+  const echoed = find(byId("capped"));
+
+  expect(root.model()).toBe("abc");
+  expect(commits.length).toBe(before + 1);
+  expect(echoed.props.value).toBe("abc");
+  expect(echoed.rev).toBe(1);
+  await close();
+});

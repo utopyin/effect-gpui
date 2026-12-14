@@ -360,6 +360,16 @@
   g.crypto = g.crypto || {
     getRandomValues: function (array) {
       var bytes = new Uint8Array(array.buffer, array.byteOffset, array.byteLength);
+
+      // The Web API's limit, which the host enforces too.
+      if (bytes.length > 65536) {
+        var error = new Error(
+          "getRandomValues fills at most 65536 bytes, not " + bytes.length + ".",
+        );
+        error.name = "QuotaExceededError";
+        throw error;
+      }
+
       var random = fromBase64(call("crypto.random", bytes.length));
       bytes.set(random);
 
@@ -575,6 +585,7 @@
 
   g.__runtime = {
     native: true,
+    session: native.session,
     runTimers: runTimers,
     settle: settle,
     call: call,
