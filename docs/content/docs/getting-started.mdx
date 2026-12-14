@@ -16,8 +16,15 @@ effect-gpui bundles apps with Bun, so the build scripts below need
 ## The host
 
 Apps run in effect-gpui-host, a native binary. It runs on macOS only for now.
-The prebuilt package, `@effect-gpui/host-darwin-arm64`, isn't published yet,
-so build the host from the repository. This needs rustup and Rust 1.100.1:
+Starting with 0.4.0, installing effect-gpui on an Apple Silicon Mac with
+an arm64 package manager also installs `@effect-gpui/host-darwin-arm64`.
+Leave optional dependencies enabled and skip to [Write an app](#write-an-app).
+You can run, check and bundle apps without Rust.
+
+### Build from source
+
+For an Intel Mac or a custom host, check out the release matching your
+installed effect-gpui version. Building requires rustup and Rust 1.100.1.
 
 ```sh
 git clone https://github.com/utopyin/effect-gpui

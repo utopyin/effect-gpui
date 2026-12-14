@@ -18,8 +18,10 @@ bun run host:package   # also copy it into packages/host-darwin-arm64/bin
 cd crates/host && cargo +1.100.1 test
 ```
 
-`packages/host-darwin-arm64` stays private until a macOS release job
-publishes it. Linux and Windows hosts don't exist yet.
+The Apple Silicon package is an optional dependency. A local copy in
+`packages/host-darwin-arm64/bin` takes precedence over Cargo's output.
+After editing Rust, rerun `bun run host:package` or set `EFFECT_GPUI_HOST`
+to the Cargo binary.
 
 The host's JavaScript side is `crates/host/src/js`. `prelude.js` installs the
 Web APIs and the bridge that `src/native.ts` reads. `web.js` is adapted from
@@ -70,7 +72,17 @@ Cloudflare, then `bun run docs:deploy`.
 ## Releases
 
 Run `bun run changeset` with each user-facing change. Review the plan with
-`bun run changeset status`. `bun run version-packages` consumes pending
-changesets, updates the changelog and refreshes the lockfile. Commit those
-changes, then run `bun run release` with npm credentials. It runs the checks and
-tests, builds the package and runs `changeset publish`.
+`bun run changeset status`. Changesets versions effect-gpui and the Apple
+Silicon host together and pins the optional dependency to that exact version.
+
+On pushes to main, the Release workflow opens or updates the release PR.
+After merge, the Apple Silicon runner builds the library and the locked Rust
+host, checks the counter headlessly and publishes the host before the library.
+Both npm packages need a trusted publisher for `utopyin/effect-gpui`,
+workflow `release.yml`, environment `npm`.
+
+To bootstrap the host package, an npm maintainer with access to the
+`@effect-gpui` scope can run `bun run host:package` on Apple Silicon,
+then `npm publish --access public` from `packages/host-darwin-arm64`
+at the version in the release PR. Configure trusted publishing for future
+releases before merging. Changesets skips versions already on npm.

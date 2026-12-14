@@ -1,7 +1,6 @@
 {
   "name": "@effect-gpui/host-darwin-arm64",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.3.0",
   "description": "The prebuilt effect-gpui-host for macOS on Apple silicon.",
   "repository": {
     "type": "git",
@@ -16,5 +15,11 @@
   ],
   "cpu": [
     "arm64"
-  ]
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "prepack": "test -x bin/effect-gpui-host"
+  }
 }
