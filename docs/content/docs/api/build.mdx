@@ -31,6 +31,7 @@ interface AppConfig {
   readonly fixtures?: Readonly<Record<string, string>>;
   readonly manifest?: Dynamic<Manifest>;
   readonly assets?: Dynamic<Readonly<Record<string, string | Uint8Array>>>;
+  readonly shell?: string;
   readonly icon?: string;
 }
 
@@ -48,6 +49,8 @@ Describes an app once. Each target builds into its own folder under `outdir`
 
 - `name` is the display name. It's used for the manifest, `<name>.app` and
   `<name>.dmg`.
+- `shell` selects the executable for `dev`, `start`, `check` and `bundle`. By default
+  the CLI looks for `gpui-shell` in the local `node_modules/.bin`, then on `PATH`.
 - `fixtures` are extra entries, such as a test view with sample data. `check`
   builds and checks each one.
 - `manifest` is written as `gpui-shell.json` next to `main.js`. The build fills

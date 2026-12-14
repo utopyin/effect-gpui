@@ -190,6 +190,8 @@ export interface AppConfig {
   readonly manifest?: Dynamic<Manifest>;
   /** Extra files by path relative to the output folder, such as icons. */
   readonly assets?: Dynamic<Readonly<Record<string, string | Uint8Array>>>;
+  /** Override the GPUI Shell executable for this app. */
+  readonly shell?: string;
   /** A square PNG used as the `.app` icon. */
   readonly icon?: string;
 }
@@ -267,9 +269,9 @@ const resolveTarget = Effect.fnUntraced(function* (app: AppConfig, target: Targe
   return { entry, outdir: path.resolve(app.outdir ?? "dist", target) };
 });
 
-/** Find `gpui-shell` in the local `node_modules/.bin`, then on `PATH`. */
-const shellBinary = () =>
-  Bun.which("gpui-shell", { PATH: resolve("node_modules/.bin") }) ?? "gpui-shell";
+/** Prefer the app’s shell, then the local package, then the system PATH. */
+const shellBinary = (app?: AppConfig) =>
+  app?.shell ?? Bun.which("gpui-shell", { PATH: resolve("node_modules/.bin") }) ?? "gpui-shell";
 
 /** Run a command with inherited stdio and fail unless it exits with 0. */
 export const exec = Effect.fnUntraced(function* (command: string, args: ReadonlyArray<string>) {
@@ -308,14 +310,14 @@ export const dev = Effect.fn("dev")(function* (app: AppConfig) {
   const { entry, outdir } = yield* resolveTarget(app, "dev");
 
   yield* watchCompile(entry, outdir, { prepare: prepareApp(app, outdir) });
-  yield* exec(shellBinary(), ["run", outdir, "--watch"]);
+  yield* exec(shellBinary(app), ["run", outdir, "--watch"]);
 }, Effect.scoped);
 
 /** Build the app and run it once. */
 export const start = Effect.fn("start")(function* (app: AppConfig) {
   const outdir = yield* build(app);
 
-  yield* exec(shellBinary(), ["run", outdir]);
+  yield* exec(shellBinary(app), ["run", outdir]);
 });
 
 export interface CheckOptions {
@@ -327,7 +329,11 @@ export interface CheckOptions {
 export const check = Effect.fn("check")(function* (app: AppConfig, options: CheckOptions = {}) {
   for (const target of ["app", ...Object.keys(app.fixtures ?? {})]) {
     const outdir = yield* build(app, { target });
-    yield* exec(shellBinary(), ["check", outdir, ...(options.printSpec ? ["--print-spec"] : [])]);
+    yield* exec(shellBinary(app), [
+      "check",
+      outdir,
+      ...(options.printSpec ? ["--print-spec"] : []),
+    ]);
   }
 });
 
@@ -344,7 +350,7 @@ export const bundle = Effect.fn("bundle")(function* (app: AppConfig) {
   const icon = app.icon ? ["--icon", path.resolve(app.icon)] : [];
 
   yield* fs.remove(out, { recursive: true, force: true });
-  yield* exec(shellBinary(), ["bundle", "--dir", outdir, ...icon, "--out", out]);
+  yield* exec(shellBinary(app), ["bundle", "--dir", outdir, ...icon, "--out", out]);
 
   const bundlePath = path.join(out, `${app.name}.app`);
 

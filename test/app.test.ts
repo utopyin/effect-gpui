@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, rm, stat } from "node:fs/promises";
+import { chmod, mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { NodeServices } from "@effect/platform-node";
 import { Effect, Exit } from "effect";
 import { Command } from "effect/cli";
-import { build, defineApp } from "../src/build.ts";
+import { build, check, defineApp } from "../src/build.ts";
 import { command } from "../src/cli.ts";
 
 async function withApp(run: (dir: string) => Promise<void>) {
@@ -64,6 +64,33 @@ test("build writes the bundle, the manifest and assets, and skips unchanged file
     expect(calls).toBe(2);
     expect((await stat(join(outdir, "icons/dot.svg"))).mtimeMs).toBe(before);
   }));
+
+test.skipIf(process.platform === "win32")(
+  "check runs the app's chosen shell for every target",
+  () =>
+    withApp(async (dir) => {
+      const shell = join(dir, "test shell");
+
+      await Bun.write(shell, '#!/bin/sh\nprintf "%s %s\\n" "$1" "$2" >> "$0.log"\n');
+      await chmod(shell, 0o755);
+
+      const outdir = join(dir, "dist");
+
+      const app = defineApp({
+        name: "Demo",
+        entry: join(dir, "main.ts"),
+        fixtures: { fixture: join(dir, "fixture.ts") },
+        outdir,
+        shell,
+      });
+
+      expect(Exit.isSuccess(await runEffect(check(app)))).toBe(true);
+
+      expect(await Bun.file(shell + ".log").text()).toBe(
+        `check ${join(outdir, "app")}\ncheck ${join(outdir, "fixture")}\n`,
+      );
+    }),
+);
 
 test("build fails on an unknown target", () =>
   withApp(async (dir) => {
