@@ -8,3 +8,6 @@ dist/
 .env.*
 !.env.example
 !.env.prod.example
+
+# Rust
+target/

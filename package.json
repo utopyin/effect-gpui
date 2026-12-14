@@ -47,6 +47,11 @@
       "bun": "./src/build.ts",
       "default": "./dist/lib/build.js"
     },
+    "./desktop": {
+      "types": "./dist/lib/desktop.d.ts",
+      "bun": "./src/desktop.ts",
+      "default": "./dist/lib/desktop.js"
+    },
     "./cli": {
       "types": "./dist/lib/cli.d.ts",
       "bun": "./src/cli.ts",
@@ -61,6 +66,8 @@
     "typecheck": "bun run check:types",
     "test": "bun test",
     "example:check": "bun run --cwd examples/counter check",
+    "host": "cd crates/host && cargo +1.100.1 build --release",
+    "launcher": "bun run --cwd examples/launcher dev",
     "example": "bun run --cwd examples/counter dev",
     "changeset": "changeset",
     "version-packages": "changeset version && bun install --lockfile-only",
