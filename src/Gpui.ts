@@ -40,7 +40,9 @@ export interface MouseButtonEvent extends ClickEvent {
 }
 
 export interface KeyEvent {
+  /** GPUI's key name, such as `"a"`, `"enter"` or `"up"`. */
   readonly key: string;
+  /** The key with its modifiers, such as `"shift-tab"` or `"cmd-k"`. */
   readonly keystroke: string;
   readonly key_char?: string;
   readonly modifiers: Modifiers;
@@ -59,45 +61,100 @@ interface Events {
 
 type Absolute = number | `${number}px` | `${number}rem`;
 type Length = Absolute | `${number}%`;
+type Color = `#${string}`;
 
-/** Common GPUI style methods. Use prop for other native methods. */
+/** A two-stop linear gradient, for `bg`. */
+export interface Gradient {
+  /** Degrees. 180 runs top to bottom. */
+  readonly angle?: number;
+  readonly stops: readonly [readonly [Color, number], readonly [Color, number]];
+}
+
+/**
+ * GPUI style methods by name. A number is pixels; strings take `px`, `rem` or
+ * `%`. A `true` flag calls a method that takes no argument.
+ */
 export type Style = Readonly<
   Partial<
-    Record<"w" | "max_w" | "min_w" | "min_h" | "h" | "size" | "m" | "mx" | "my", Length | "auto"> &
+    Record<
+      | "w"
+      | "h"
+      | "size"
+      | "min_w"
+      | "min_h"
+      | "max_w"
+      | "max_h"
+      | "m"
+      | "mx"
+      | "my"
+      | "mt"
+      | "mr"
+      | "mb"
+      | "ml"
+      | "top"
+      | "right"
+      | "bottom"
+      | "left",
+      Length | "auto"
+    > &
+      Record<"p" | "px" | "py" | "pt" | "pr" | "pb" | "pl" | "gap" | "gap_x" | "gap_y", Length> &
       Record<
-        "p" | "px" | "py" | "pt" | "pr" | "pb" | "pl" | "gap" | "gap_x" | "gap_y" | "left" | "top",
-        Length
-      > &
-      Record<
-        "rounded" | "text_size" | "line_height" | "border" | "border_b" | "border_t",
+        "rounded" | "text_size" | "border" | "border_t" | "border_r" | "border_b" | "border_l",
         Absolute
       > &
-      Record<"bg" | "text_color" | "border_color", `#${string}`> &
-      Record<
+      Record<"line_height", Length> &
+      Record<"text_color" | "border_color", Color> & { bg: Color | Gradient } & Record<
         | "size_full"
-        | "absolute"
-        | "inset_0"
-        | "overflow_hidden"
-        | "shadow_lg"
-        | "shadow_xs"
         | "w_full"
         | "h_full"
+        | "absolute"
+        | "relative"
+        | "inset_0"
+        | "flex"
+        | "flex_row"
+        | "flex_col"
         | "flex_1"
         | "flex_none"
-        | "items_stretch"
-        | "overflow_y_scroll"
-        | "overflow_x_scroll"
-        | "whitespace_normal"
+        | "flex_grow"
+        | "flex_shrink_0"
         | "flex_wrap"
+        | "items_start"
+        | "items_end"
         | "items_center"
+        | "items_stretch"
+        | "justify_start"
+        | "justify_end"
         | "justify_center"
         | "justify_between"
-        | "font_bold"
+        | "justify_around"
+        | "overflow_hidden"
+        | "overflow_x_hidden"
+        | "overflow_y_hidden"
+        | "overflow_x_scroll"
+        | "overflow_y_scroll"
+        | "rounded_full"
+        | "shadow_xs"
+        | "shadow_sm"
+        | "shadow_md"
+        | "shadow_lg"
         | "font_medium"
         | "font_semibold"
+        | "font_bold"
+        | "text_xs"
         | "text_sm"
+        | "text_base"
+        | "text_lg"
         | "text_xl"
+        | "text_2xl"
+        | "text_center"
+        | "italic"
+        | "underline"
+        | "truncate"
+        | "whitespace_normal"
+        | "whitespace_nowrap"
         | "cursor_pointer"
+        | "cursor_default"
+        | "cursor_text"
         | "cursor_grab"
         | "cursor_grabbing",
         boolean
@@ -105,9 +162,32 @@ export type Style = Readonly<
   >
 >;
 
+/** Which keystrokes a `key_down` or `key_up` handler takes. The rest propagate. */
+export interface KeyFilter {
+  /** Keys or keystrokes to take, such as `"escape"` or `"shift-tab"`. Every one when absent. */
+  readonly keys?: ReadonlyArray<string>;
+  /** Keys taken only while this element itself has the keyboard, not a descendant. */
+  readonly own?: ReadonlyArray<string>;
+  /** Keys still taken while they repeat. Every one when absent. */
+  readonly held?: ReadonlyArray<string>;
+}
+
 type Control = "checkbox" | "switch" | "radio" | "toggle";
-export type Tag = "div" | "row" | "column" | "button" | "link" | Control;
-type Handlers<TagName> = Events & (TagName extends Control ? { change: boolean } : {});
+type Leaf = "svg" | "img";
+export type Tag = "div" | "row" | "column" | "button" | "link" | "input" | Control | Leaf;
+
+interface InputEvents {
+  /** The input's text after an edit. */
+  change: string;
+  /** Enter. */
+  submit: null;
+  focus: null;
+  blur: null;
+}
+
+type Handlers<TagName> = TagName extends "input"
+  ? InputEvents
+  : Events & (TagName extends Control ? { change: boolean } : {});
 
 export class Element<Msg, R, T extends Tag> extends View.ContainerBuilder<
   Msg,
@@ -122,13 +202,85 @@ export class Element<Msg, R, T extends Tag> extends View.ContainerBuilder<
     return this.prop("style", { ...(this.elementProps.style as Style), ...style });
   }
 
+  /** Styles applied while the pointer is over the element. */
+  hover(style: Style): this {
+    return this.prop("hover_style", { ...(this.elementProps.hover_style as Style), ...style });
+  }
+
+  /** Styles applied while the element is pressed. */
+  active(style: Style): this {
+    return this.prop("active_style", { ...(this.elementProps.active_style as Style), ...style });
+  }
+
+  /** Styles applied while the element has the keyboard. */
+  focusStyle(style: Style): this {
+    return this.prop("focus_style", { ...(this.elementProps.focus_style as Style), ...style });
+  }
+
+  /** Gives the element the keyboard each time `focused` turns `true`. */
+  focused(focused: boolean): this {
+    return this.prop("focused", focused);
+  }
+
+  /** Whether Tab stops on the element. */
+  tabStop(tabStop: boolean): this {
+    return this.prop("tab_stop", tabStop);
+  }
+
+  /** The keystrokes this element's key handlers take. The rest propagate. */
+  keys(filter: KeyFilter): this {
+    return this.prop("key_filter", filter);
+  }
+
+  disabled(disabled: boolean): this {
+    return this.prop("disabled", disabled);
+  }
+
+  tooltip(text: string): this {
+    return this.prop("tooltip", text);
+  }
+
+  /** The name assistive technology reads. */
+  label(label: string): this {
+    return this.attr("accessibility_label", label);
+  }
+
   /** Use a plain element as the native window's draggable title bar. */
   dragRegion(this: T extends "div" | "row" | "column" ? this : never): this {
     return this.prop("window_control_area", "drag");
   }
 
+  /** A stable native id, which also names the node in `check --print-tree`. */
   id(id: string): this {
     return this.attr("id", id);
+  }
+
+  /** A checkbox, switch, radio or toggle's state. The Model controls it. */
+  checked(this: T extends Control ? this : never, checked: boolean): this {
+    return this.prop("checked", checked);
+  }
+
+  /** An input's text. The Model controls it. */
+  value(this: T extends "input" ? this : never, value: string): this {
+    return this.prop("value", value);
+  }
+
+  placeholder(this: T extends "input" ? this : never, placeholder: string): this {
+    return this.prop("placeholder", placeholder);
+  }
+
+  /** An SVG asset's path, relative to the app folder: `icons/plus.svg`. */
+  path(this: T extends "svg" ? this : never, path: string): this {
+    return this.prop("path", path);
+  }
+
+  /** An image's path in the app folder, or a URL. */
+  src(this: T extends "img" ? this : never, src: string): this {
+    return this.prop("src", src);
+  }
+
+  href(this: T extends "link" ? this : never, href: string): this {
+    return this.prop("href", href);
   }
 }
 
@@ -142,10 +294,13 @@ export const tags = {
   column: tag("column"),
   button: tag("button"),
   link: tag("link"),
+  input: tag("input"),
   checkbox: tag("checkbox"),
   switch: tag("switch"),
   radio: tag("radio"),
   toggle: tag("toggle"),
+  svg: tag("svg"),
+  img: tag("img"),
 };
 export type Tags<Msg> = { readonly [T in Tag]: View.Shorthand<Element<Msg, never, T>> };
 

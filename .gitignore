@@ -11,3 +11,6 @@ dist/
 
 # Rust
 target/
+
+# Prebuilt hosts, copied by `bun run host:package`
+packages/*/bin/

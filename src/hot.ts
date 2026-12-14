@@ -1,7 +1,8 @@
 import { Schema } from "effect";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 
-// Shell --watch recreates the JS runtime but keeps sessionStorage for the window.
+// A hot reload recreates the JS runtime. The host keeps these strings for the
+// process, so the next runtime restores the Model and serializable atoms.
 export function hotState<Model, Props>(
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem">,
   definition: {

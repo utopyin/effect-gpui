@@ -23,15 +23,16 @@ async function withApp(run: (dir: string) => Promise<void>) {
 const runEffect = <A, E>(effect: Effect.Effect<A, E, NodeServices.NodeServices>) =>
   Effect.runPromiseExit(effect.pipe(Effect.provide(NodeServices.layer)));
 
-test("build writes the bundle, the manifest and assets, and skips unchanged files", () =>
+test("build writes the bundle, the host config and assets, and skips unchanged files", () =>
   withApp(async (dir) => {
     let calls = 0;
 
     const app = defineApp({
-      name: "Demo",
+      name: "Demo App",
       entry: join(dir, "main.ts"),
       outdir: join(dir, "dist"),
-      manifest: { id: "local.demo", version: "1.0.0", capabilities: { clipboard: true } },
+      version: "1.0.0",
+      desktop: { window: { width: 320 } },
       assets: () => {
         calls++;
         return { "icons/dot.svg": "<svg/>" };
@@ -41,18 +42,15 @@ test("build writes the bundle, the manifest and assets, and skips unchanged file
     expect(Exit.isSuccess(await runEffect(build(app)))).toBe(true);
 
     const outdir = join(dir, "dist", "app");
-    const manifest = await Bun.file(join(outdir, "gpui-shell.json")).json();
+    const config = await Bun.file(join(outdir, "effect-gpui.json")).json();
 
-    expect(Object.keys(manifest)).toEqual([
-      "id",
-      "name",
-      "version",
-      "shell-version",
-      "entry",
-      "capabilities",
-    ]);
+    expect(config).toEqual({
+      name: "Demo App",
+      id: "local.effect-gpui.demo-app",
+      version: "1.0.0",
+      window: { width: 320 },
+    });
 
-    expect(manifest).toMatchObject({ name: "Demo", "shell-version": "0.13.0", entry: "main.js" });
     expect(await Bun.file(join(outdir, "main.js")).text()).toContain("app");
     expect(await Bun.file(join(outdir, "icons/dot.svg")).text()).toBe("<svg/>");
 
@@ -65,31 +63,29 @@ test("build writes the bundle, the manifest and assets, and skips unchanged file
     expect((await stat(join(outdir, "icons/dot.svg"))).mtimeMs).toBe(before);
   }));
 
-test.skipIf(process.platform === "win32")(
-  "check runs the app's chosen shell for every target",
-  () =>
-    withApp(async (dir) => {
-      const shell = join(dir, "test shell");
+test.skipIf(process.platform === "win32")("check runs the app's chosen host for every target", () =>
+  withApp(async (dir) => {
+    const host = join(dir, "test host");
 
-      await Bun.write(shell, '#!/bin/sh\nprintf "%s %s\\n" "$1" "$2" >> "$0.log"\n');
-      await chmod(shell, 0o755);
+    await Bun.write(host, '#!/bin/sh\nprintf "%s %s\\n" "$1" "$2" >> "$0.log"\n');
+    await chmod(host, 0o755);
 
-      const outdir = join(dir, "dist");
+    const outdir = join(dir, "dist");
 
-      const app = defineApp({
-        name: "Demo",
-        entry: join(dir, "main.ts"),
-        fixtures: { fixture: join(dir, "fixture.ts") },
-        outdir,
-        shell,
-      });
+    const app = defineApp({
+      name: "Demo",
+      entry: join(dir, "main.ts"),
+      fixtures: { fixture: join(dir, "fixture.ts") },
+      outdir,
+      host,
+    });
 
-      expect(Exit.isSuccess(await runEffect(check(app)))).toBe(true);
+    expect(Exit.isSuccess(await runEffect(check(app)))).toBe(true);
 
-      expect(await Bun.file(shell + ".log").text()).toBe(
-        `check ${join(outdir, "app")}\ncheck ${join(outdir, "fixture")}\n`,
-      );
-    }),
+    expect(await Bun.file(host + ".log").text()).toBe(
+      `check ${join(outdir, "app")}\ncheck ${join(outdir, "fixture")}\n`,
+    );
+  }),
 );
 
 test("build fails on an unknown target", () =>

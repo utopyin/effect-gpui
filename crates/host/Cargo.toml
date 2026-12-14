@@ -3,25 +3,37 @@ name = "effect-gpui-host"
 version = "0.0.0"
 edition = "2024"
 publish = false
-description = "GPUI Shell with desktop integration (window kinds, activation policy, global hotkeys) for effect-gpui apps."
+description = "Runs effect-gpui applications: Effect UI in QuickJS on its own thread, drawn natively with GPUI."
+
+[lib]
+name = "effect_gpui"
+path = "src/lib.rs"
 
 [[bin]]
 name = "effect-gpui-host"
 path = "src/main.rs"
 
 [dependencies]
-gpui-shell = { version = "=0.13.0", default-features = false, features = [
+gpui-kit = { version = "=0.13.0", default-features = false, features = [
   "gpui-fast",
-  "quickjs",
-  "components",
+  "component",
+  "assets",
 ] }
-gpui-component = { version = "=0.13.0", default-features = false }
+rquickjs = { version = "0.15", default-features = false, features = ["std"] }
 async-channel = "2"
+base64 = "0.22"
+getrandom = "0.3"
 global-hotkey = "0.7"
+notify = "9"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+ureq = "3"
 
-# Matches `bun run board:shell`: keeps QuickJS in interpreter mode for the
-# shell crate while native code stays optimized.
-[profile.release.package.gpui-shell]
-debug-assertions = true
+# QuickJS is C compiled by `cc` at the profile's opt-level. Unoptimized, it
+# takes seconds to evaluate an Effect bundle, so debug builds optimize it too.
+[profile.dev.package.rquickjs-sys]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+strip = true
