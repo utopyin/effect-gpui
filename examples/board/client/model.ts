@@ -2,19 +2,7 @@ import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Change, labels, priorities, stages, Task } from "../rpc.ts";
 
-const Stage = Schema.Literals(stages);
-const Point = Schema.Struct({ x: Schema.Finite, y: Schema.Finite });
-const Target = Schema.Struct({ stage: Stage, beforeId: Schema.NullOr(Schema.Int) });
-
-export type Target = typeof Target.Type;
-const Press = { id: Schema.Int, start: Point, offset: Point, width: Schema.Finite };
-
-const Drag = Schema.Struct({
-  ...Press,
-  position: Schema.NullOr(Point),
-  over: Schema.NullOr(Target),
-});
-
+export const Stage = Schema.Literals(stages);
 const Field = Schema.Literals(["priority", "label"]);
 
 const Editor = Schema.Struct({
@@ -61,7 +49,6 @@ const Pending = Schema.Struct({
 });
 
 export const Model = Schema.Struct({
-  drag: Schema.NullOr(Drag),
   editor: Schema.NullOr(Editor),
   picker: Schema.NullOr(Field),
   selected: Schema.NullOr(Schema.Int),
@@ -91,9 +78,9 @@ export const navigation = {
 
 export const Message = UiSchema.TaggedEnum({
   ...navigation,
-  Press,
-  Drag: { position: Point, over: Schema.NullOr(Target) },
-  Drop: { target: Schema.NullOr(Target) },
+  Move: { id: Schema.Int, stage: Stage, beforeId: Schema.NullOr(Schema.Int) },
+  Focus: { target: Focus },
+  Outside: { position: Schema.Struct({ x: Schema.Finite, y: Schema.Finite }) },
   CancelDrag: {},
   Edit: { id: Schema.Int },
   Draft: { title: Schema.String },

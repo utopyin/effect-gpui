@@ -1,11 +1,12 @@
 import { AsyncResult, type Atom } from "effect/reactivity";
-import { UiAtom } from "effect/ui";
+import { Component, UiAtom } from "effect/ui";
 import { Gpui } from "effect-gpui";
 import { stages, type Change, type Task } from "../rpc.ts";
 import { changeTask, listTasks, saveTask, type TaskMutation } from "./atoms.ts";
 import { Focus, Message, Model, isView, matches, valid, visibleIssues } from "./model.ts";
 import { apply, project } from "./optimistic.ts";
 import { renderBoard } from "./layout.ts";
+import { Pointer, PointerMessage, isDragging } from "./kanban.ts";
 import { Favorite } from "./sidebar.ts";
 
 export { Message } from "./model.ts";
@@ -40,12 +41,11 @@ export function makeBoard(
   const Write = UiAtom.share(saveTask(query, mutation), { name: "Write" });
   const Tasks = UiAtom.share(query, { name: "Tasks" });
 
-  return Gpui.component({
+  const Board = Gpui.component({
     name: "TaskBoard",
     model: Model,
     restore: (model) => ({
       ...model,
-      drag: null,
       pending: false as const,
       // Never replay an interrupted RPC. Keep drafts available for manual review.
       failures: model.pending
@@ -59,6 +59,7 @@ export function makeBoard(
     events: Focus,
     reads: {
       tasks: Tasks,
+      drag: Pointer,
       favorite: Favorite,
       write: {
         provider: Write,
@@ -70,9 +71,10 @@ export function makeBoard(
               : Message.Failed(),
       },
     },
-  }).make({
+  });
+
+  return Board.make({
     init: () => ({
-      drag: null,
       editor: null,
       picker: null,
       selected: null,
@@ -88,8 +90,8 @@ export function makeBoard(
     }),
     update: ($, message) => {
       const { model } = $;
-      const { editor, deleting, drag, pending, failures } = model;
-      const result = $.reads.tasks;
+      const { editor, deleting, pending, failures } = model;
+      const { drag, tasks: result } = $.reads;
       const rows = pending ? pending.rows : result._tag === "Success" ? result.value : [];
       const selected = rows.find((row) => row.id === model.selected && matches(row, model.filter));
 
@@ -141,7 +143,6 @@ export function makeBoard(
         const next = $.evolve({
           pending: { rows: apply(rows, payload, -writes.length), writes },
           selected: payload._tag === "Delete" || payload._tag === "Create" ? null : payload.id,
-          drag: null,
           editor: null,
           picker: null,
           deleting: false,
@@ -151,68 +152,13 @@ export function makeBoard(
         return pending ? next : next.run(Write.set(payload));
       };
 
-      const move = (id: number, stage: Task["stage"], beforeId: number | null = null) =>
-        save({
-          _tag: "Move",
-          id,
-          stage,
-          beforeId: beforeId !== null && beforeId < 0 ? null : beforeId,
-        });
-
-      if (message._tag === "Press") {
-        if (message.id < 0 || editor || deleting || model.help || model.list) return model;
-        const { id, start, offset, width } = message;
-        return $.evolve({ drag: { id, start, offset, width, position: null, over: null } });
-      }
-
-      if (message._tag === "Drag") {
-        if (!drag) return model;
-
-        const { position, over } = message;
-
-        // Allow a little pointer movement during ordinary clicks.
-        if (!drag.position && Math.hypot(position.x - drag.start.x, position.y - drag.start.y) < 5)
-          return model;
-
-        const next = $.evolve({ drag: { ...drag, position, over } });
-
-        return drag.position ? next : next.emit(Focus.Workspace());
-      }
-
-      if (message._tag === "Drop") {
-        if (!drag) return model;
-
-        const { target } = message;
-        const task = rows.find((row) => row.id === drag.id && matches(row, model.filter));
-        const cancel = () => $.evolve({ drag: null }).emit(Focus.Workspace());
-
-        if (!task || !target || target.beforeId === task.id) return cancel();
-
-        if (task.stage === target.stage) {
-          if (model.byPriority) return cancel();
-
-          const column = rows.filter(
-            (row) => row.stage === task.stage && matches(row, model.filter),
-          );
-          const next = column[column.indexOf(task) + 1];
-
-          if ((next?.id ?? null) === target.beforeId) return cancel();
-        }
-
-        return move(task.id, target.stage, model.byPriority ? null : target.beforeId);
-      }
-
-      if (
-        message._tag === "CancelDrag" ||
-        (drag && message._tag === "Key" && message.key === "escape")
-      ) {
-        return drag ? $.evolve({ drag: null }).emit(Focus.Workspace()) : model;
-      }
-
-      if (drag && message._tag === "Key") return model;
-
       if (message._tag === "Key") {
-        const key = message.key;
+        const { key } = message;
+
+        if (drag)
+          return key === "escape"
+            ? $.send(Pointer, PointerMessage.Cancel()).emit(Focus.Workspace())
+            : model;
 
         if (key === "escape" && model.picker)
           return $.evolve({ picker: null }).emit(Focus.Title({}));
@@ -266,6 +212,22 @@ export function makeBoard(
         case "Reload":
           if (pending) return model;
           return $.run(Tasks.refresh()).emit(Focus.Workspace());
+        case "Outside": {
+          if (!drag || !isDragging(drag, message.position)) return model;
+
+          const step = $.send(
+            Pointer,
+            PointerMessage.Drag({ position: message.position, over: null }),
+          );
+
+          return drag.position ? step : step.emit(Focus.Workspace());
+        }
+        case "CancelDrag":
+          return drag ? $.send(Pointer, PointerMessage.Cancel()).emit(Focus.Workspace()) : model;
+        case "Focus":
+          return $.emit(message.target);
+        case "Move":
+          return save(message);
         case "Favorite":
           return $.run(Favorite.set(!$.reads.favorite)).emit(Focus.Workspace());
         case "Sidebar":
@@ -306,15 +268,13 @@ export function makeBoard(
             selected: null,
           }).emit(Focus.Title({ value: "" }));
         case "Edit": {
-          if (drag?.position) return $.evolve({ drag: null }).emit(Focus.Workspace());
-
           const task = rows.find((row) => row.id === message.id);
 
           if (editor || !task || task.id < 0) return model;
 
           const { position: _position, ...draft } = task;
 
-          return $.evolve({ drag: null, selected: task.id, editor: draft }).emit(
+          return $.evolve({ selected: task.id, editor: draft }).emit(
             Focus.Title({ value: task.title }),
           );
         }
@@ -345,7 +305,7 @@ export function makeBoard(
             );
 
           if (!selected || selected.stage === message.stage) return model;
-          return move(selected.id, message.stage);
+          return save(Message.Move({ id: selected.id, stage: message.stage, beforeId: null }));
         case "Delete":
           if (!selected) return model;
           if (!deleting) return $.evolve({ deleting: true, picker: null }).emit(Focus.Workspace());
@@ -370,8 +330,9 @@ export function makeBoard(
         model,
         model.pending ? AsyncResult.success(model.pending.rows) : h.reads.tasks,
         h.reads.favorite,
+        h.reads.drag,
       ),
-  });
+  }).pipe(Component.provide([Pointer]));
 }
 
 export const Board = makeBoard(listTasks);

@@ -4,7 +4,7 @@ import { AtomRegistry } from "effect/reactivity";
 import { GpuiHost } from "effect-gpui";
 import { changeTask, listTasks, reactivityKeys } from "../client/atoms.ts";
 import { Board, Message } from "../client/view.ts";
-import { find, click, button } from "./controls.ts";
+import { find, click, button, press, pointer } from "./controls.ts";
 
 async function until(description: string, ready: () => boolean) {
   const deadline = Date.now() + 5000;
@@ -106,11 +106,10 @@ try {
   const done = rows.filter((task) => task.stage === "Done");
 
   const drop = async (beforeId: number | null) => {
-    const target = { stage: "Done", beforeId } as const;
-
-    root.send(Message.Press({ id, start: { x: 90, y: 80 }, offset: { x: 4, y: 5 }, width: 240 }));
-    root.send(Message.Drag({ position: { x: 550, y: 100 }, over: target }));
-    root.send(Message.Drop({ target }));
+    press(container, id);
+    await Bun.sleep(0);
+    pointer(container, "mouse_move", "Done", beforeId);
+    pointer(container, "mouse_up", "Done", beforeId);
     await until("drop", () => !root.model()?.pending);
   };
 

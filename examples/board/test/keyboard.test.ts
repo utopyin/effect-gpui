@@ -5,7 +5,7 @@ import { GpuiHost } from "effect-gpui";
 import { Focus } from "../client/model.ts";
 import { makeBoard, Message } from "../client/view.ts";
 import type { Task } from "../rpc.ts";
-import { click, find } from "./controls.ts";
+import { click, press, pointer, find, button } from "./controls.ts";
 
 const rows: ReadonlyArray<Task> = [
   { id: 1, title: "First", stage: "Backlog", priority: "Low", label: "Design" },
@@ -105,41 +105,57 @@ test("priority sorting changes keyboard order without changing the query result"
 
 test("card gestures distinguish clicks, cancellations and priority-sorted drops", async () => {
   await using view = mount();
-  const { root, key } = view;
+  const { container, key } = view;
 
-  const press = Message.Press({
-    id: 1,
-    start: { x: 100, y: 120 },
-    offset: { x: 5, y: 8 },
-    width: 250,
+  const preview = () =>
+    find(
+      container,
+      (node) => !!(node.props.style as { cursor_grabbing?: boolean } | undefined)?.cursor_grabbing,
+    );
+
+  const pressed = () => !!container.children[0]?.events?.handlers.mouse_move;
+
+  press(container, 1);
+  await Bun.sleep(0);
+  pointer(container, "mouse_move", "Active", null, { x: 102, y: 121 });
+  await Bun.sleep(0);
+  expect(pressed()).toBe(true);
+  expect(preview()).toBeUndefined();
+  click(container, "Edit ENG-1");
+  expect(view.root.model()?.editor?.title).toBe("First");
+  await Bun.sleep(0);
+  expect(pressed()).toBe(false);
+  expect(preview()).toBeUndefined();
+  key("escape");
+  await Bun.sleep(0);
+  press(container, 1);
+  await Bun.sleep(0);
+  pointer(container, "mouse_move", "Active", null);
+  await Bun.sleep(0);
+  expect(preview()?.props.style).toMatchObject({ left: 385, top: 114, w: 250 });
+
+  expect(button(container, "New issue in Active").parent?.parent?.props.style).toMatchObject({
+    bg: "#1B1B29",
   });
 
-  const target = { stage: "Active", beforeId: null } as const;
-
-  root.send(press);
-  root.send(Message.Drag({ position: { x: 102, y: 121 }, over: target }));
-  expect(root.model()?.drag?.position).toBeNull();
-  root.send(Message.Edit({ id: 1 }));
-  expect(root.model()?.editor?.title).toBe("First");
-  expect(root.model()?.drag).toBeNull();
   key("escape");
-
-  root.send(press);
-  root.send(Message.Drag({ position: { x: 390, y: 122 }, over: target }));
-  expect(root.model()?.drag?.over).toEqual(target);
-  key("escape");
-  root.send(Message.Drop({ target }));
-  expect(root.model()?.pending).toBe(false);
-  expect(root.model()?.drag).toBeNull();
+  pointer(container, "mouse_up", "Active", null);
+  expect(view.root.model()?.pending).toBe(false);
+  await Bun.sleep(0);
+  expect(pressed()).toBe(false);
+  expect(preview()).toBeUndefined();
 
   key("p");
-  root.send(press);
-  root.send(Message.Drop({ target: { stage: "Backlog", beforeId: null } }));
-  expect(root.model()?.pending).toBe(false);
-  expect(root.model()?.drag).toBeNull();
+  await Bun.sleep(0);
+  press(container, 1);
+  pointer(container, "mouse_up", "Backlog", null);
+  expect(view.root.model()?.pending).toBe(false);
+  await Bun.sleep(0);
+  expect(pressed()).toBe(false);
+  expect(preview()).toBeUndefined();
   key("v");
-  root.send(press);
-  expect(root.model()?.drag).toBeNull();
+  await Bun.sleep(0);
+  expect(button(container, "Edit ENG-1").events?.handlers.mouse_down).toBeUndefined();
 });
 
 test("picker focus preserves native text and canceling deletion restores the draft", async () => {

@@ -5,6 +5,7 @@ import { GpuiHost } from "effect-gpui";
 import { Focus } from "../client/model.ts";
 import { makeBoard, Message } from "../client/view.ts";
 import type { Change, Task } from "../rpc.ts";
+import { press, pointer } from "./controls.ts";
 
 const first: Task = { id: 1, title: "First", stage: "Backlog", priority: "Low", label: "Design" };
 const second: Task = { ...first, id: 2, title: "Second" };
@@ -41,6 +42,7 @@ function mount() {
   return {
     requests,
     focus,
+    container,
     root,
     key: (key: string) => root.send(Message.Key({ key })),
     text: () => texts(container),
@@ -126,10 +128,8 @@ test("failed deletion restores the issue without disturbing a newer editor", asy
 
 test("rapid drops and keyboard moves are projected in order and survive an earlier failure", async () => {
   await using view = mount();
-  view.root.send(
-    Message.Press({ id: 2, start: { x: 0, y: 0 }, offset: { x: 0, y: 0 }, width: 200 }),
-  );
-  view.root.send(Message.Drop({ target: { stage: "Backlog", beforeId: 1 } }));
+  press(view.container, 2);
+  pointer(view.container, "mouse_up", "Backlog", 1);
   await Bun.sleep(0);
   expect(view.text().indexOf("Second")).toBeLessThan(view.text().indexOf("First"));
   view.key("2");
@@ -173,10 +173,8 @@ test("failed creates leave no phantom cards and the draft can be recovered after
 
 test("a rejected reorder rolls back to the latest confirmed order", async () => {
   await using view = mount();
-  view.root.send(
-    Message.Press({ id: 2, start: { x: 0, y: 0 }, offset: { x: 0, y: 0 }, width: 200 }),
-  );
-  view.root.send(Message.Drop({ target: { stage: "Backlog", beforeId: 1 } }));
+  press(view.container, 2);
+  pointer(view.container, "mouse_up", "Backlog", 1);
   await Bun.sleep(0);
   expect(view.text().indexOf("Second")).toBeLessThan(view.text().indexOf("First"));
   view.publish([{ ...first, title: "Changed elsewhere" }, second]);
