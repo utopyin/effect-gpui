@@ -110,6 +110,9 @@ typing after C, draft focus and selection across reloads, mouse and Tab navigati
 canceling a deletion, moving cards across columns, reordering and canceling a drag.
 Docker needs Linux amd64 support, including emulation on Apple Silicon. The
 first build downloads Ubuntu, the shell and its graphics dependencies.
+On ARM builders the test starts a fresh shell between the draft and selection
+scenarios. Two reloads in one emulated process can hit QuickJS's five-second
+event limit. Each scenario still reloads in the same window.
 
 For the full data path, run `bun run board:headless` in one terminal. This
 selects the Alchemy API and its database dependencies, leaving the desktop

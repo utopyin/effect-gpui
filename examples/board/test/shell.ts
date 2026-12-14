@@ -84,7 +84,17 @@ const changes = Atom.fn(({ payload }: { payload: typeof Change.Type }, get) =>
 const Fixture = makeBoard(issues, changes);
 
 export default app(Fixture, {}, (send, cx, restored) => {
-  const input = setup(send, cx, restored);
+  let dialog: string | undefined;
+  let switching = false;
+
+  const input = setup(
+    (message) => {
+      if (message._tag === "Key" && message.key === "v") switching = true;
+      send(message);
+    },
+    cx,
+    restored,
+  );
   input.registry.subscribe(session, ({ draft }) => {
     const text = draft?.title;
     if (!text) return;
@@ -100,6 +110,24 @@ export default app(Fixture, {}, (send, cx, restored) => {
     elements: {
       ...input.elements,
       column(id: string) {
+        if (id === "workspace") {
+          const { draft, deleting } = input.registry.get(session);
+          const next =
+            deleting !== null
+              ? "Confirming deletion"
+              : draft?.id
+                ? `Editing ${draft.title}`
+                : undefined;
+
+          if (next !== dialog) cx.timer.after(0, () => console.log(next ?? "Editor closed"));
+
+          dialog = next;
+
+          if (switching) cx.timer.after(0, () => console.log("Layout switched"));
+
+          switching = false;
+        }
+
         if (id === "workspace" && afterFrame) {
           const complete = afterFrame;
           afterFrame = undefined;
@@ -114,7 +142,7 @@ export default app(Fixture, {}, (send, cx, restored) => {
 
       if (target._tag === "Workspace") console.log("Workspace focused");
       else if (target.value === undefined) console.log("Title refocused");
-      else console.log(target.value ? `Editing ${target.value}` : "Creating issue");
+      else if (!target.value) console.log("Creating issue");
     },
   };
 });

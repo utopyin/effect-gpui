@@ -13,14 +13,16 @@ XML
 openbox --config-file /tmp/wm.xml > /tmp/wm.log 2>&1 &
 wm=$!
 sleep 0.5
-gpui-shell run /tmp/app --watch > /tmp/shell.log 2>&1 &
-shell=$!
+start_window() {
+  gpui-shell run /tmp/app --watch >> /tmp/shell.log 2>&1 &
+  shell=$!
+  window=$(timeout 20 xdotool search --sync --onlyvisible --name . | head -1)
+  xdotool windowfocus "$window"
+}
 trap 'kill "$shell" "$wm" 2>/dev/null || true; cat /tmp/shell.log' EXIT
-
-window=$(timeout 20 xdotool search --sync --onlyvisible --name . | head -1)
-xdotool windowfocus "$window"
+start_window
 wait_for_log() {
-  for i in {1..100}; do
+  for i in {1..200}; do
     if [[ $(grep -Fc "$1" /tmp/shell.log || true) -ge ${2:-1} ]]; then return; fi
     sleep 0.1
   done
@@ -82,13 +84,26 @@ xdotool type --delay 35 " and repeated native changes and Effect UI renders well
 wait_for_log "Draft received"
 xdotool key Escape
 wait_for_log "Workspace focused"
+# On ARM builders, a second reload in the emulated QuickJS process can hit
+# the five-second event limit. Exercise each reload in its own window there.
+if [[ "${BUILDARCH:-amd64}" == arm64 ]]; then
+  kill "$shell"
+  wait "$shell" || true
+  start_window
+  wait_for_size "$work_area"
+  xdotool key alt+F10
+  wait_for_size "880 720"
+  xdotool windowmove "$window" 135 85
+fi
 xdotool key --delay 160 shift+slash Escape v j Right
 sleep .25
 reload 2
 xdotool key Return
 wait_for_log "Editing Review the welcome flow"
-xdotool key --delay 160 Escape v
-sleep .4
+xdotool key Escape
+wait_for_log "Editor closed"
+xdotool key v
+wait_for_log "Layout switched" 2
 xdotool mousemove --window "$window" 300 240 click 1
 wait_for_log "Editing Collect early feedback"
 # Deletion confirmation suspends editing. Escape restores the draft and
@@ -97,6 +112,7 @@ before_delete=$(grep -Fc "Workspace focused" /tmp/shell.log)
 sleep .25
 xdotool mousemove --window "$window" 184 405 click 1
 wait_for_log "Workspace focused" "$((before_delete + 1))"
+wait_for_log "Confirming deletion"
 xdotool key Escape
 wait_for_log "Editing Collect early feedback" 2
 xdotool key --delay 160 Escape Tab Tab Return
