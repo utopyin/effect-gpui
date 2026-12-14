@@ -53,9 +53,13 @@ reads: {
 
 ## The registry
 
-Each `app()` view owns an `AtomRegistry`, disposed with the view. Pass
-`options.registry` to share one across views or with code outside the UI. A
-registry you supply stays usable after the view closes.
+Each `app()` mount owns an `AtomRegistry`, disposed with the mount. Return a
+`registry` from the [setup callback](/docs/guides/lifetime#per-window-setup)
+to share one with code outside the UI. A registry you supply stays usable after
+the mount closes.
+
+For window visibility and global shortcuts as atoms, see
+[`effect-gpui/desktop`](/docs/api/desktop).
 
 ## Surviving hot reload
 

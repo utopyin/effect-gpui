@@ -1,6 +1,6 @@
 ---
 title: Events
-description: Clicks, pointer input, hover and keyboard events.
+description: Clicks, pointer input, hover, keyboard and focus.
 ---
 
 Attach a handler with `.on(name, message)` or `.on(name, event => message)`.
@@ -12,28 +12,36 @@ h.button.on("click", Message.Increment());
 h.div.on("click", (event) => Message.Select({ double: event.click_count === 2 }));
 ```
 
-The shell bubbles events, but the host stops propagation at the innermost
-element with a matching handler. Only that handler receives the event.
+The native side only sends an event to the JS thread. Effect UI runs the
+handler there and answers with the next commit, so a slow `update` never
+blocks drawing. Events stop at the innermost element with a matching handler.
+Only that handler receives the event.
+
+After a key press, click or mouse button reaches a handler, the window holds
+the keys typed next until the app has answered, for up to 150ms, then replays
+them. A shortcut that opens a dialog and focuses its input gets every
+character typed after it, however fast.
 
 ## Event types
 
-| Event        | Payload                 | Notes                                   |
-| ------------ | ----------------------- | --------------------------------------- |
-| `click`      | `Gpui.ClickEvent`       | `click_count` and `modifiers`           |
-| `mouse_down` | `Gpui.MouseButtonEvent` | Left button presses                     |
-| `mouse_up`   | `Gpui.MouseButtonEvent` | Left button releases                    |
-| `mouse_move` | `Gpui.MouseMoveEvent`   | Movement over the element               |
-| `hover`      | `boolean`               | Whether the pointer is over the element |
-| `key_down`   | `Gpui.KeyEvent`         | Requires a focus path                   |
-| `key_up`     | `Gpui.KeyEvent`         | Requires a focus path                   |
-| `change`     | `boolean`               | Checkbox, switch, radio and toggle only |
+| Event        | Payload                 | Notes                                              |
+| ------------ | ----------------------- | -------------------------------------------------- |
+| `click`      | `Gpui.ClickEvent`       | `click_count` and `modifiers`                      |
+| `mouse_down` | `Gpui.MouseButtonEvent` | Left button presses                                |
+| `mouse_up`   | `Gpui.MouseButtonEvent` | Left button releases                               |
+| `mouse_move` | `Gpui.MouseMoveEvent`   | Movement over the element                          |
+| `hover`      | `boolean`               | Whether the pointer is over the element            |
+| `key_down`   | `Gpui.KeyEvent`         | While the element or a descendant has the keyboard |
+| `key_up`     | `Gpui.KeyEvent`         | Same                                               |
+| `change`     | `boolean`               | Checkbox, switch, radio and toggle                 |
 
-`hover`, `key_down` and `key_up` work on native controls that deliver them.
+Inputs have their own events: `change` with the text, `submit`, `focus` and
+`blur`. See [Inputs](/docs/guides/elements#inputs).
 
 ## Pointer positions
 
-Each pointer event includes a window-relative `position`. `mouse_move`, and
-`mouse_down` or `mouse_up` when the element is painted, also include
+Each pointer event includes a window-relative `position`. When the element
+has been painted, `mouse_move`, `mouse_down` and `mouse_up` also include
 `local_position` and `bounds` for hit testing within the element:
 
 ```ts
@@ -47,31 +55,39 @@ together with the `cursor_grab` and `cursor_grabbing` styles.
 
 ## Keyboard
 
-Keyboard events need a focus path. Create a focus handle in the
-[setup callback](/docs/guides/lifetime#per-window-setup) and track it from a
-[custom factory](/docs/guides/custom-elements):
+An element with a `key_down` or `key_up` handler can take the keyboard. It
+receives keys while it, or an element inside it, has the keyboard.
+`.focused(true)` gives it the keyboard each time the value turns `true`:
 
 ```ts
-import { v_flex } from "gpui-base";
+h.column
+  .id("workspace")
+  .tabStop(false)
+  .focused(true)
+  .keys({ keys: ["escape", "enter", "j", "k", "cmd-n"], held: ["j", "k"] })
+  .on("key_down", (event) => Message.Key({ key: event.keystroke }));
+```
 
-export default app(Editor, {}, (send, cx) => {
-  const focus = cx.focus_handle();
-  focus.focus();
+`event.key` is GPUI's key name, such as `"a"`, `"enter"` or `"up"`.
+`event.keystroke` adds the modifiers, such as `"shift-tab"` or `"cmd-k"`.
 
-  return {
-    elements: {
-      column: (id) => {
-        const column = v_flex();
-        column.id(id);
-        if (id === "workspace") {
-          column
-            .track_focus(focus)
-            .on_key_down((event) => send(Message.Key({ key: event.keystroke })));
-        }
-        return column;
-      },
-    },
-    onDispose: () => focus.release(),
-  };
-});
+`.keys(filter)` limits what the handler takes. The rest propagate, so a
+focused input inside the element keeps its typing and editing shortcuts. See
+[`KeyFilter`](/docs/api/gpui#keyfilter). Without a filter, the handler takes
+every key.
+
+`.tabStop(true)` makes Tab stop on an element, and `.tabStop(false)` keeps it
+from stopping there. Tab and Shift-Tab move between tab stops.
+
+## Moving focus from code
+
+To focus an element that an update creates, such as a dialog's field, give it
+an `.id(...)` and call `window.focus(id)` from the
+[setup callback](/docs/guides/lifetime#per-window-setup). It waits for the
+pending render:
+
+```ts
+export default app(Board, {}, (send, restored, window) => ({
+  onEmit: (target) => window.focus(target._tag === "Title" ? "title" : "workspace"),
+}));
 ```

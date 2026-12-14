@@ -1,7 +1,7 @@
 import { createGetUrl } from "fumadocs-core/source";
 
 export const appName = "effect-gpui";
-export const appDescription = "A native GPUI Shell renderer for Effect UI and Effect Atom.";
+export const appDescription = "Native desktop apps with Effect UI and Effect Atom, drawn by GPUI.";
 export const siteHost = "effect-gpui.utopy.sh";
 export const siteUrl = `https://${siteHost}`;
 export const docsRoute = "/docs";

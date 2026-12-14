@@ -1,0 +1,68 @@
+---
+title: effect-gpui/app
+description: Register a component as the app window's root.
+---
+
+```ts
+import { app, type AppDefinition, type AppOptions, type AppWindow } from "effect-gpui/app";
+```
+
+## app
+
+```ts
+function app<Props, Model, Msg, Events>(
+  component: Component,
+  props: Props,
+  setup?:
+    | AppOptions<Events>
+    | ((
+        send: (message: Msg) => void,
+        restored: Model | undefined,
+        window: AppWindow,
+      ) => AppOptions<Events>),
+): AppDefinition<Props, Model, Msg, Events>;
+```
+
+Registers the root component with effect-gpui-host. Default-export the result
+from the app's entry module. Inside the host, the host mounts it after the
+bundle evaluates. Outside the host, such as under `bun test`, it only returns
+the definition.
+
+`setup` runs once per mount, before the first render. A hot reload mounts
+again, so it runs again. See [Mounting and lifetime](/docs/guides/lifetime).
+
+## AppOptions
+
+```ts
+interface AppOptions<Events> {
+  /** Share atoms with code outside the view. A fresh registry by default. */
+  readonly registry?: AtomRegistry.AtomRegistry;
+  /** Receives the root component's emitted events. */
+  readonly onEmit?: (event: Events) => void;
+  readonly onDispose?: () => void;
+}
+```
+
+## AppWindow
+
+```ts
+interface AppWindow {
+  /** Gives the keyboard to the element with this `.id(...)` after the pending render. */
+  focus(id: string): void;
+}
+```
+
+`focus` waits for the render that the current handler schedules, so it can
+focus an element that the same update creates.
+
+## AppDefinition
+
+```ts
+interface AppDefinition<Props, Model, Msg, Events> {
+  readonly component: Component;
+  readonly props: Props;
+}
+```
+
+The root component and its props, for tests or for mounting with
+[`GpuiHost.mount`](/docs/api/gpui-host).

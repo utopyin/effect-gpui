@@ -2,33 +2,14 @@
 
 ![Orbit issue board with Backlog, In Progress and Done columns](board.png)
 
-Start Docker, then run these commands from the repository root.
+Start Docker, then run these commands from the repository root. The first
+`bun run host` builds effect-gpui-host with rustup and Rust 1.100.1.
 
 ```sh
 bun install
+bun run host
 bun run board
 ```
-
-## First drag and drop
-
-The QuickJS just-in-time compiler in GPUI Shell 0.13.0 can stall the first
-drag and drop. To avoid the pause, build a local shell once and restart the
-board. This optional step uses rustup and Rust 1.100.1.
-
-```sh
-bun run board:shell
-bun run board
-```
-
-The build enables debug assertions only for the `gpui-shell` crate. In 0.13.0
-this keeps QuickJS in interpreter mode while the native code stays optimized.
-The `components` feature lets Orbit draw its toolbar behind the macOS window
-buttons. If you see a separate title bar, rerun `bun run board:shell` and
-restart the board.
-
-The board uses the executable in `dist/shell-0.13.0/bin` for development,
-startup and checks. Without it the usual prebuilt shell still works, with the
-possible first-drag pause. Other examples keep their existing runtime.
 
 ## Local development
 
@@ -40,7 +21,7 @@ Each exports its own Alchemy resource and checks `ALCHEMY_DEV` internally.
   applies them before handing the connection URL to the API. The first migration
   adds eight sample issues.
 - [Server](server/resource.ts) starts the Effect RPC API and waits for it to listen.
-- [Client](client/resource.ts) starts the native GPUI window with hot reload.
+- [Client](client/resource.ts) starts the native window in effect-gpui-host with hot reload.
 
 The demo uses `alchemy dev --stage local`. Keep the `local` stage for dev.
 Non-dev branches are intentionally empty, so deploying to that same stage can
@@ -79,8 +60,8 @@ The insertion line shows where the issue will land. Press **Esc** to cancel.
 Postgres saves the order. When priority sorting is active, dragging changes
 status and priority determines the order. Press **P** to resume manual ordering.
 
-The app uses the system UI font on macOS, Inter on Linux and Segoe UI on
-Windows. The screenshot comes from macOS at 2× display scale. Icons are
+The app uses the system UI font on macOS. effect-gpui-host runs on macOS
+only for now. The screenshot comes from macOS at 2× display scale. Icons are
 [Nucleo](https://nucleoapp.com) UI glyphs.
 
 ## Keyboard shortcuts
@@ -109,34 +90,34 @@ to close a picker, then Escape again to return to the board.
 ## Package for macOS
 
 Run `bun run build` in `client/`. It runs the `bundle` task from
-`effect-gpui/build`: it builds the app into `dist/app`, wraps it with
-[the icon](client/icon.png) into `dist/bundle/Orbit.app`, then packs that into
-`dist/Orbit.dmg` with an Applications shortcut. The first launch uses an installed
-GPUI Shell 0.13 or downloads v0.13.0. The bundle does not include the local
-interpreter build, so the first drag can still pause in the packaged app.
-The bundle is unsigned. Sign and notarize it before you share it.
+`effect-gpui/build`: it builds the app into `dist/app`, copies it with
+effect-gpui-host and [the icon](client/icon.png) into `dist/bundle/Orbit.app`,
+signs that ad hoc, then packs it into `dist/Orbit.dmg` with an Applications
+shortcut. Ad hoc signing is enough on the Mac that built it. Sign and notarize
+the app before you share it. The packaged app still talks to the API at
+`127.0.0.1:4615`, so start the stack first.
 
 The app is described once in [client/build.ts](client/build.ts). Run
 `bun build.ts --help` in `client/` for the other tasks.
 
 ## Test without opening the desktop app
 
-Run `bun run board:check` for a native smoke test. GPUI Shell builds the actual
-startup view and a second [fixture](test/shell.ts) with sample issues
-in a hidden window. This checks eager native elements. It does not check pixels,
-layout, focus or subsequent input events.
+Run `bun run board:check` for a smoke test. effect-gpui-host runs the startup
+view and a second [fixture](test/fixture.ts) with sample issues and no server,
+each without a window, and prints their node trees. It fails if either throws
+or renders nothing. It does not check pixels, layout, focus or input events.
 
-To exercise real native keyboard and mouse events, run `bun run board:native`.
-It builds a Docker image with GPUI Shell 0.13.0, then runs the fixture on an
-isolated Xvfb display with networking disabled. Openbox manages the test window.
-The test checks maximized launch, full-screen toggling, window restoration and dragging, immediate
-typing after C, draft focus and selection across reloads, mouse and Tab navigation,
-canceling a deletion, moving cards across columns, reordering and canceling a drag.
-Docker needs Linux amd64 support, including emulation on Apple Silicon. The
-first build downloads Ubuntu, the shell and its graphics dependencies.
-On ARM builders the test starts a fresh shell between the draft and selection
-scenarios. Two reloads in one emulated process can hit QuickJS's five-second
-event limit. Each scenario still reloads in the same window.
+To try native input by hand, run the fixture in a window:
+
+```sh
+cd examples/board/client
+bun build.ts build --target fixture
+../../../crates/host/target/release/effect-gpui-host run ../dist/fixture
+```
+
+The fixture logs what you should observe: dialogs opening and closing, drafts,
+which element got the keyboard, and each card move with the column's new
+order.
 
 For the full data path, run `bun run board:headless` in one terminal. This
 selects the Alchemy API and its database dependencies, leaving the desktop
@@ -154,8 +135,8 @@ events. [Keyboard shortcuts](client/keyboard.ts) produce the same actions as
 clicks and drops.
 
 - [IssueEditor](client/editor.ts) handles validation, field changes and delete
-  confirmation. The open picker is local to the component. A serializable atom
-  keeps the draft available to the native title input across hot reloads.
+  confirmation. The open picker is local to the component. The title is a
+  controlled `h.input`. A serializable atom keeps the draft across hot reloads.
 - [Kanban](client/kanban.ts) renders cards and list rows and decides whether a
   drop moves an issue. A window-local Effect UI provider shares the active
   gesture with the workspace so the preview can follow the pointer outside
@@ -173,8 +154,8 @@ clicks and drops.
 - [The client](client/atoms.ts) uses an Effect `AtomRpc` query and mutation with
   a shared reactivity key. Successful writes refresh the list. The queue
   keeps optimistic changes visible until that refresh settles.
-- [The RPC contract](rpc.ts) validates payloads on both sides. The shell
-  manifest permits HTTP POST only to `http://127.0.0.1:4615/rpc`.
+- [The RPC contract](rpc.ts) validates payloads on both sides. The client
+  posts to `http://127.0.0.1:4615/rpc` with the host's `fetch`.
 - [The server](server/main.ts) runs Effect RPC with Bun HTTP. The
   [database layer](database/database.ts) provides Drizzle and Effect's `SqlClient`
   from the same `@effect/sql-pg` pool. Moving a card locks the affected rows and

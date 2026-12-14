@@ -4,15 +4,17 @@ description: Runnable apps in the repository.
 ---
 
 Run `bun install` at the repository root. Each example is a private Bun
-workspace with its own manifest and a workspace dependency on `effect-gpui`.
+workspace with its own `package.json` and a workspace dependency on `effect-gpui`.
 
-| Application                                                                                                                | Open a window     | Hidden native check     |
-| -------------------------------------------------------------------------------------------------------------------------- | ----------------- | ----------------------- |
-| [Counter](https://github.com/utopyin/effect-gpui/tree/main/examples/counter) with a shared atom                            | `bun run example` | `bun run example:check` |
-| [Orbit issue board](https://github.com/utopyin/effect-gpui/tree/main/examples/board) with Effect RPC, Drizzle and Postgres | `bun run board`   | `bun run board:check`   |
+| Application                                                                                                                | Open a window      | Check without a window  |
+| -------------------------------------------------------------------------------------------------------------------------- | ------------------ | ----------------------- |
+| [Counter](https://github.com/utopyin/effect-gpui/tree/main/examples/counter) with a shared atom                            | `bun run example`  | `bun run example:check` |
+| [Orbit issue board](https://github.com/utopyin/effect-gpui/tree/main/examples/board) with Effect RPC, Drizzle and Postgres | `bun run board`    | `bun run board:check`   |
+| [Launcher](https://github.com/utopyin/effect-gpui/tree/main/examples/launcher), a panel behind a global shortcut           | `bun run launcher` |                         |
 
-Both window commands watch client code and hot reload. Both checks use GPUI
-Shell's hidden window and need no database.
+The window commands watch client code and hot reload. They need
+effect-gpui-host: run `bun run host` once to build it with Rust 1.100.1. The
+checks run each app in the host without a window and need no database.
 
 ## Counter
 
@@ -43,15 +45,28 @@ RPC server and the native client with hot reload. Start Docker first.
 
 ```sh
 bun run board            # database, API and window
-bun run board:native     # Linux shell on a virtual display in Docker, driven by real input
 bun run board:headless   # database and API only
 bun run board:test       # in another terminal, against board:headless
 ```
 
 The board shows how to:
 
-- keep a native `InputState` across renders with the [setup callback](/docs/guides/lifetime#per-window-setup),
-- restore that state after a hot reload from the restored model,
+- edit an issue title in a controlled `h.input`,
+- move the keyboard with `.focused`, `.keys` and `window.focus` from the
+  [setup callback](/docs/guides/lifetime#per-window-setup),
+- restore an open draft and its focus after a hot reload,
 - build drag and drop with `mouse_down`, `mouse_move` and `mouse_up` and their
   `local_position` and `bounds` fields,
+- call an Effect RPC server through the host's `fetch`,
 - apply optimistic updates and roll back failed writes.
+
+## Launcher
+
+A hidden panel with no Dock icon, toggled by a global shortcut. It sets
+`desktop: { activation: "accessory", window: { kind: "panel", visible: false,
+hideOnBlur: true } }` in `defineApp`, reads `Desktop.hotkey` and writes
+`Desktop.Visible`. See [`effect-gpui/desktop`](/docs/api/desktop).
+
+```sh
+bun run launcher   # starts hidden; press ctrl+option+cmd+K
+```

@@ -1,61 +1,116 @@
 ---
 title: Custom elements
-description: Register extra native controls or replace built-in tags.
+description: Add native elements to the vocabulary, written in Rust.
 ---
 
-Pass `elements` to `app` to register more controls. Reference them by name with
-`h.el`:
+The built-in tags cover layout, text, inputs, images and the GPUI Base
+controls. Anything else is a Rust function registered under a tag name. A view
+reaches it with `h.el(tag)`.
 
-```ts
-import { Button } from "gpui-component";
+GPUI draws on the UI thread and JavaScript never runs there, so a native
+element can't be a JavaScript function. You build your own host binary
+instead.
 
-// In the view:
-// h.el('action').prop('label', 'Save').on('click', Message.Save())
+## Build a host
 
-export default app(Editor, {}, { elements: { action: (id) => Button.new(id) } });
+Create a Rust binary crate that depends on the `effect-gpui-host` crate in
+`crates/host`. Its library is named `effect_gpui`, and it re-exports
+`gpui_kit`. Register each element, then hand over to the host's command line:
+
+```toml title="Cargo.toml"
+[dependencies]
+effect-gpui-host = { path = "../effect-gpui/crates/host" }
 ```
 
-A factory receives the node's native ID and must return a **fresh** builder on
-every call. The host rebuilds the whole native description each render, so
-don't cache builders.
+```rust title="src/main.rs"
+use effect_gpui::{
+    Host,
+    gpui_kit::{IntoElement, ParentElement, Styled, div},
+};
 
-## Replacing a built-in tag
-
-`elements` also overrides the defaults (`div`, `row`, `column`, `button`, …).
-Check the `id` to attach native behavior to one element, such as focus tracking:
-
-```ts
-elements: {
-  column: (id) => {
-    const column = v_flex();
-    column.id(id);
-    if (id === 'workspace') column.track_focus(focus);
-    return column;
-  },
-},
+fn main() {
+    Host::new()
+        .element("badge", |custom, _window, _cx| {
+            let label = custom.record.string("label").unwrap_or_default().to_string();
+            custom
+                .style(div().px_2().rounded_md())
+                .child(label)
+                .into_any_element()
+        })
+        .main();
+}
 ```
 
-Give that element an explicit ID with `.id('workspace')` in the view.
+`main()` gives your binary the same `run`, `check` and `--version` commands as
+the stock `effect-gpui-host`. Point the app at it with `host`:
 
-## Retained native state
-
-Some controls, such as `Input` from `gpui-base`, need state that outlives a
-render. Create it once in the [setup callback](/docs/guides/lifetime#per-window-setup)
-and return a factory that wraps it:
-
-```ts
-export default app(Board, {}, (send) => {
-  const title = InputState.new({ placeholder: "Issue title" });
-  title.on("change", () => send(Message.Draft({ title: title.value() })));
-
-  return {
-    elements: { title: () => Input.new(title) },
-    onDispose: () => title.release(),
-  };
+```ts title="build.ts"
+const app = defineApp({
+  name: "Editor",
+  entry: "main.ts",
+  host: "native/target/release/editor-host",
 });
 ```
 
+`dev`, `start`, `check` and `bundle` then use your binary, and `bundle` copies
+it into the `.app`.
+
+## Use it in a view
+
+```ts
+h.el("badge").prop("label", "New").prop("style", { bg: "#6355D8" });
+```
+
+`h.el` returns Effect UI's generic builder, so set styles with
+`.prop("style", { ... })`. Props must be JSON. A function prop is skipped with
+a warning.
+
+## What a factory receives
+
+The factory runs on every frame with a `Custom`, the GPUI `Window` and the
+`App`, and returns an `AnyElement`:
+
+| Field              | Description                                                    |
+| ------------------ | -------------------------------------------------------------- |
+| `custom.record`    | The node's record: props, attributes, style and handler names. |
+| `custom.id`        | A stable `ElementId`, from `.id(...)` or the node's number.    |
+| `custom.children`  | The node's children, already built.                            |
+| `custom.emit`      | An `Emitter` that sends events to the node's handlers.         |
+| `custom.style(el)` | Applies the node's `style` prop to any `Styled` element.       |
+
+`record` has helpers for reading props: `prop(name)`, `string(name)`,
+`flag(name)`, `number(name)` and `listens(event)`.
+
+The host rebuilds elements from the stored records each frame, so build a
+fresh element on every call. Keep state that must outlive a frame in GPUI,
+for example in an entity keyed by `custom.id`.
+
 ## Events
 
-Custom events should follow the shell's `(payload, cx)` callback convention.
-The host calls `on_<name>` on the builder for each handler you attach.
+Send an event to the node's handler with `custom.emit.emit(name, payload)`.
+The payload is a `serde_json::Value`. `Emitter` is `Clone`, so move a copy
+into a GPUI callback:
+
+```rust
+let emit = custom.emit.clone();
+div()
+    .id(custom.id.clone())
+    .on_click(move |_, _, _| emit.emit("click", serde_json::json!({ "click_count": 1 })))
+```
+
+```ts
+h.el("badge").on("click", () => Message.Open());
+```
+
+A click handler needs a stateful element, hence `.id(custom.id.clone())`.
+`crates/host/examples/custom_element.rs` is the `badge` element with a click
+handler. Run it with `cargo run --example custom_element -- run <app folder>`.
+
+A custom tag isn't part of the typed vocabulary, so nothing checks its
+payload's shape for you.
+
+## Checks
+
+`check` runs the app without a window and never builds elements, so it passes
+for custom tags with the stock host too. In a window, a tag that no factory
+handles renders as a red placeholder with its name.
