@@ -178,6 +178,8 @@ test("picker focus preserves native text and canceling deletion restores the dra
   key("escape");
 
   expect(targets).toEqual([
+    // Arrow navigation takes the keyboard back to the board.
+    Focus.Workspace(),
     Focus.Title({ value: "First" }),
     Focus.Title({}),
     Focus.Title({}),

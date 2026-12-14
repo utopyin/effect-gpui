@@ -9,7 +9,7 @@
     "build": "bun build.ts bundle",
     "dev": "bun build.ts dev",
     "start": "bun build.ts start",
-    "check": "bun build.ts check --print-spec"
+    "check": "bun build.ts check --print-tree"
   },
   "dependencies": {
     "effect": "4.2.1",
@@ -17,7 +17,6 @@
   },
   "devDependencies": {
     "@effect/platform-bun": "4.2.1",
-    "alchemy": "2.0.0-beta.88",
-    "gpui-shell": "^0.1.0"
+    "alchemy": "2.0.0-beta.88"
   }
 }

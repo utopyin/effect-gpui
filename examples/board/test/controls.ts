@@ -10,7 +10,7 @@ export function mountBoard(
   focus: (target: typeof Focus.Type) => void,
   restored?: AtomRegistry.AtomRegistry,
 ) {
-  return GpuiHost.mount(board, {}, { registry: restored, notify: () => {}, onEmit: focus });
+  return GpuiHost.mount(board, {}, { registry: restored, onCommit: () => {}, onEmit: focus });
 }
 
 export function find(

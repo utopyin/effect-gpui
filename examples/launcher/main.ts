@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { Gpui } from "effect-gpui";
 import * as Desktop from "effect-gpui/desktop";
-import { app } from "effect-gpui/shell";
+import { app } from "effect-gpui/app";
 
 const Shortcut = "ctrl+alt+cmd+KeyK";
 

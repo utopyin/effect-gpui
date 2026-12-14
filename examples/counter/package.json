@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "bun build.ts build",
-    "check": "bun build.ts check --print-spec",
+    "check": "bun build.ts check --print-tree",
     "dev": "bun build.ts dev",
     "start": "bun build.ts start"
   },
@@ -13,7 +13,6 @@
     "effect-gpui": "workspace:*"
   },
   "devDependencies": {
-    "@effect/platform-bun": "4.2.1",
-    "gpui-shell": "^0.1.0"
+    "@effect/platform-bun": "4.2.1"
   }
 }

@@ -3,6 +3,7 @@ import type { Gpui } from "effect-gpui";
 import type { listTasks } from "./atoms.ts";
 import { IssueEditor } from "./editor.ts";
 import { Kanban, preview, type Gesture } from "./kanban.ts";
+import { workspaceKeys } from "./keyboard.ts";
 import { Message, type State, type Write, isView, views } from "./model.ts";
 import { Sidebar, sidebarWidth, viewIcons } from "./sidebar.ts";
 import {
@@ -260,7 +261,13 @@ export function renderBoard(
             ),
     );
 
-  let workspace = h.column.id("workspace").on("mouse_up", Message.CancelDrag());
+  let workspace = h.column
+    .id("workspace")
+    .tabStop(false)
+    .focused(true)
+    .keys(workspaceKeys(editing))
+    .on("key_down", (event) => Message.Key({ key: event.keystroke }))
+    .on("mouse_up", Message.CancelDrag());
 
   if (drag) {
     workspace = workspace

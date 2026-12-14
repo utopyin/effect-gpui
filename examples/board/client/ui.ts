@@ -40,20 +40,12 @@ export const type = {
 
 export const code = (id: number) => (id < 0 ? "Creating…" : `ENG-${id}`);
 
-export const hover = (el: { bg(color: string): void }) => {
-  el.bg("#232326");
-};
-
-export const focused = (el: { bg(color: string): void }) => {
-  el.bg("#383750");
-};
-
-const primaryHover = (el: { bg(color: string): void }) => {
-  el.bg("#776FEC");
-};
+export const hover: Gpui.Style = { bg: "#232326" };
+export const focused: Gpui.Style = { bg: "#383750" };
+const primaryHover: Gpui.Style = { bg: "#776FEC" };
 
 export function icon<Msg>(h: Gpui.H<Msg>, name: Icon, color: Color = dim, size = 16) {
-  return h.el(name).prop("style", { size, text_color: color, flex_none: true });
+  return h.svg.path(`icons/${name}.svg`).style({ size, text_color: color, flex_none: true });
 }
 
 export function label<Msg>(h: Gpui.H<Msg>, name: Task["label"]) {
@@ -87,11 +79,11 @@ export function control<Msg>(
   disabled = false,
 ) {
   return h.button
-    .attr("accessibility_label", name)
-    .prop("disabled", disabled)
-    .prop("tab_stop", !disabled)
-    .prop("focus", focused)
-    .prop("hover", hover)
+    .label(name)
+    .disabled(disabled)
+    .tabStop(!disabled)
+    .focusStyle(focused)
+    .hover(hover)
     .on("click", message)
     .style({
       h: 27,
@@ -113,7 +105,7 @@ export function primary<Msg>(
   message: NoInfer<Msg>,
   disabled: boolean,
 ) {
-  return control(h, name, message, disabled).prop("hover", primaryHover).style({
+  return control(h, name, message, disabled).hover(primaryHover).style({
     bg: "#665ED9",
     text_color: "#FFFFFF",
     px: 10,
@@ -146,7 +138,7 @@ export function tool<Msg>(
   color: Color = dim,
 ) {
   return control(h, name, message, disabled)
-    .prop("tooltip", name)
+    .tooltip(name)
     .style({ size: 30, h: 30, px: 0, rounded: 15 })
     .children(icon(h, glyph, color));
 }

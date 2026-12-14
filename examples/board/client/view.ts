@@ -1,4 +1,5 @@
 import { Gpui } from "effect-gpui";
+import * as Desktop from "effect-gpui/desktop";
 import type { Atom } from "effect/reactivity";
 import { Component } from "effect/ui";
 import { changeTask, listTasks, type TaskMutation } from "./atoms.ts";
@@ -72,6 +73,8 @@ export function makeBoard(
       if (message._tag === "Key") {
         const { key } = message;
 
+        if (key === "f11") return $.run(Desktop.ToggleFullscreen.make());
+
         if (drag)
           return key === "escape"
             ? $.send(Pointer, PointerMessage.Cancel()).emit(Focus.Workspace())
@@ -93,7 +96,9 @@ export function makeBoard(
         case "Select":
           return message.id === null
             ? $.evolve({ selected: null }).emit(Focus.Workspace())
-            : $.evolve({ selected: message.id });
+            : // Arrows take the keyboard back from a tab-focused button, so
+              // the next Enter opens the selection.
+              $.evolve({ selected: message.id }).emit(Focus.Workspace());
         case "RequestDelete":
           return $.run(Input.set(EditorMessage.Delete({ id: message.id })));
         case "SaveFailed": {

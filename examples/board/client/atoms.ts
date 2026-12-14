@@ -5,8 +5,8 @@ import { RpcClient, RpcSerialization } from "effect/rpc";
 import { BoardRpc, type Change } from "../rpc.ts";
 import { endpoint } from "../settings.ts";
 
-// GPUI Shell has fetch but no AbortController or browser Request. Only the
-// transport is shell-specific. Effect RPC owns serialization and dispatch.
+// The host's fetch posts the JSON body. Effect RPC owns serialization and
+// dispatch.
 const http = HttpClient.makeWith<never, never, HttpClientError.HttpClientError, never>(
   (request) =>
     Effect.gen(function* () {
