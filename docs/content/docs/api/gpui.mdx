@@ -45,6 +45,7 @@ Builder returned by each tag. Besides the Effect UI container methods
 | `id(id)`             | A stable native ID. It also names the node in `check --print-tree`.   |
 | `checked(checked)`   | A checkbox, switch, radio or toggle's state. The model controls it.   |
 | `value(value)`       | An input's text. The model controls it.                               |
+| `caretColor(color)`  | Input insertion caret color. Defaults to the effective text color.    |
 | `placeholder(text)`  | An input's placeholder.                                               |
 | `path(path)`         | An `svg` asset's path, relative to the app folder: `icons/plus.svg`.  |
 | `src(src)`           | An `img` path in the app folder, or a URL.                            |
@@ -55,6 +56,7 @@ Builder returned by each tag. Besides the Effect UI container methods
 | Type               | Description                                                          |
 | ------------------ | -------------------------------------------------------------------- |
 | `Style`            | Typed subset of GPUI style methods.                                  |
+| `Cursor`           | Native mouse pointer shape for `style({ cursor })`.                  |
 | `Gradient`         | `{ angle?, stops: [[color, position], [color, position]] }` for `bg` |
 | `KeyFilter`        | `{ keys?, own?, held? }`, lists of keys or keystrokes                |
 | `Tag`              | Union of built-in tag names.                                         |

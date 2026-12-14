@@ -107,6 +107,22 @@ flex (`flex`, `flex_row`, `flex_col`, `flex_1`, `flex_none`, `flex_wrap`,
 `right`, `bottom`, `left`), overflow, borders, shadows, cursors, `opacity` and
 typography. The host skips a key it doesn't know and logs it once.
 
+### Text carets and mouse pointers
+
+A focused `h.input` has a native blinking insertion caret. It follows the
+field's text color, including inherited color, even when the field is empty.
+Use `caretColor` for a different accent. The mouse pointer stays an I-beam
+over the editable text.
+
+```ts
+h.input.value(title).caretColor("#67DDF0").style({ text_color: "#F5F6FA" });
+h.div.style({ cursor: "resize-ew" });
+```
+
+Enabled buttons, links, checkboxes, switches, radios and toggles default to
+a pointing hand. Use the typed `cursor` style for an explicit pointer shape.
+For example, replace `cursor_grab: true` with `cursor: "grab"`.
+
 ### State styles
 
 `hover`, `active` and `focusStyle` take the same keys and apply while the

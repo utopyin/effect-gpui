@@ -63,6 +63,30 @@ type Absolute = number | `${number}px` | `${number}rem`;
 type Length = Absolute | `${number}%`;
 type Color = `#${string}`;
 
+/** Mouse pointer shape, independent of the text insertion caret. */
+export type Cursor =
+  | "default"
+  | "text"
+  | "crosshair"
+  | "grabbing"
+  | "grab"
+  | "pointer"
+  | "resize-w"
+  | "resize-e"
+  | "resize-ew"
+  | "resize-n"
+  | "resize-s"
+  | "resize-ns"
+  | "resize-nwse"
+  | "resize-nesw"
+  | "resize-col"
+  | "resize-row"
+  | "vertical-text"
+  | "not-allowed"
+  | "alias"
+  | "copy"
+  | "context-menu";
+
 /** A two-stop linear gradient, for `bg`. */
 export interface Gradient {
   /** Degrees. 180 runs top to bottom. */
@@ -151,14 +175,9 @@ export type Style = Readonly<
         | "underline"
         | "truncate"
         | "whitespace_normal"
-        | "whitespace_nowrap"
-        | "cursor_pointer"
-        | "cursor_default"
-        | "cursor_text"
-        | "cursor_grab"
-        | "cursor_grabbing",
+        | "whitespace_nowrap",
         boolean
-      > & { opacity: number; font_family: string; font_weight: number }
+      > & { cursor: Cursor; opacity: number; font_family: string; font_weight: number }
   >
 >;
 
@@ -263,6 +282,11 @@ export class Element<Msg, R, T extends Tag> extends View.ContainerBuilder<
   /** An input's text. The Model controls it. */
   value(this: T extends "input" ? this : never, value: string): this {
     return this.prop("value", value);
+  }
+
+  /** Insertion caret color. Defaults to the input's effective text color. */
+  caretColor(this: T extends "input" ? this : never, color: Color): this {
+    return this.prop("caret_color", color);
   }
 
   placeholder(this: T extends "input" ? this : never, placeholder: string): this {

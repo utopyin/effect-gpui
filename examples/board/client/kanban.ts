@@ -229,7 +229,7 @@ export function preview<Msg>(h: Gpui.H<Msg>, drag: Gesture, task: Task) {
       shadow_lg: true,
       border: hairline,
       border_color: "#54536D",
-      cursor_grabbing: true,
+      cursor: "grabbing",
     })
     .children(h.lazy(cardContent, task, true));
 }
@@ -291,8 +291,7 @@ function issues(
         flex_none: true,
         w_full: true,
         px: 12,
-        cursor_pointer: list && !disabled,
-        cursor_grab: !list && !disabled,
+        cursor: disabled ? "default" : list ? "pointer" : "grab",
         bg: active ? "#24242E" : list ? surface : panel,
         border: hairline,
         border_color: active ? "#4F4E70" : "#00000000",

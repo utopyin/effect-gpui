@@ -94,7 +94,6 @@ export function control<Msg>(
       rounded: 6,
       ...type.caption,
       text_color: "#C9C9D0",
-      cursor_pointer: !disabled,
       opacity: disabled ? 0.45 : 1,
     });
 }

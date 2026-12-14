@@ -271,6 +271,8 @@ test("controlled inputs carry the revision they answer and focus requests", asyn
         .id("title")
         .value(model.text)
         .placeholder("Title")
+        .caretColor("#67DDF0")
+        .style({ cursor: "text" })
         .focused(model.editing)
         .on("change", (text) => text),
   });
@@ -280,6 +282,8 @@ test("controlled inputs carry the revision they answer and focus requests", asyn
 
   expect(input.tag).toBe("input");
   expect(input.events).toEqual(["change"]);
+  expect(input.props.caret_color).toBe("#67DDF0");
+  expect(input.style).toEqual({ cursor: "text" });
   expect(input.props).toMatchObject({ value: "", placeholder: "Title", focused: false });
 
   fire(input, "change", "abcdefg", 1);

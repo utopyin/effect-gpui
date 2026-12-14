@@ -18,6 +18,9 @@ pub fn apply<S: Styled>(mut element: S, style: &Map<String, Value>) -> S {
         if value.is_null() || value == &Value::Bool(false) {
             continue;
         }
+        if key.starts_with("cursor_") && style.get("cursor").and_then(cursor).is_some() {
+            continue;
+        }
         element = apply_one(element, key, value);
     }
     element
@@ -27,6 +30,33 @@ pub fn apply<S: Styled>(mut element: S, style: &Map<String, Value>) -> S {
 pub fn refinement(style: &Map<String, Value>) -> impl FnOnce(StyleRefinement) -> StyleRefinement {
     let style = style.clone();
     move |refinement| apply(refinement, &style)
+}
+
+fn cursor(value: &Value) -> Option<CursorStyle> {
+    Some(match value.as_str()? {
+        "default" => CursorStyle::Arrow,
+        "text" => CursorStyle::IBeam,
+        "crosshair" => CursorStyle::Crosshair,
+        "grabbing" => CursorStyle::ClosedHand,
+        "grab" => CursorStyle::OpenHand,
+        "pointer" => CursorStyle::PointingHand,
+        "resize-w" => CursorStyle::ResizeLeft,
+        "resize-e" => CursorStyle::ResizeRight,
+        "resize-ew" => CursorStyle::ResizeLeftRight,
+        "resize-n" => CursorStyle::ResizeUp,
+        "resize-s" => CursorStyle::ResizeDown,
+        "resize-ns" => CursorStyle::ResizeUpDown,
+        "resize-nwse" => CursorStyle::ResizeUpLeftDownRight,
+        "resize-nesw" => CursorStyle::ResizeUpRightDownLeft,
+        "resize-col" => CursorStyle::ResizeColumn,
+        "resize-row" => CursorStyle::ResizeRow,
+        "vertical-text" => CursorStyle::IBeamCursorForVerticalLayout,
+        "not-allowed" => CursorStyle::OperationNotAllowed,
+        "alias" => CursorStyle::DragLink,
+        "copy" => CursorStyle::DragCopy,
+        "context-menu" => CursorStyle::ContextualMenu,
+        _ => return None,
+    })
 }
 
 fn apply_one<S: Styled>(element: S, key: &str, value: &Value) -> S {
@@ -165,7 +195,8 @@ fn apply_one<S: Styled>(element: S, key: &str, value: &Value) -> S {
         "whitespace_normal" if flag => element.whitespace_normal(),
         "whitespace_nowrap" if flag => element.whitespace_nowrap(),
 
-        // Cursor
+        "cursor" => with(element, cursor(value), |e, v| e.cursor(v)),
+        // Older app bundles used separate flags.
         "cursor_pointer" if flag => element.cursor(CursorStyle::PointingHand),
         "cursor_default" if flag => element.cursor(CursorStyle::Arrow),
         "cursor_text" if flag => element.cursor(CursorStyle::IBeam),
@@ -285,6 +316,16 @@ fn gradient(value: &Value) -> Option<gpui_kit::Background> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn cursor_styles_override_defaults_and_legacy_flags() {
+        let style = json!({"cursor": "resize-ew", "cursor_pointer": true});
+        let base = StyleRefinement::default().cursor_text();
+        let result = refinement(style.as_object().unwrap())(base);
+        assert_eq!(result.mouse_cursor, Some(CursorStyle::ResizeLeftRight));
+        assert_eq!(cursor(&json!("crosshair")), Some(CursorStyle::Crosshair));
+        assert_eq!(cursor(&json!("unknown")), None);
+    }
 
     #[test]
     fn colors_parse_with_and_without_alpha() {

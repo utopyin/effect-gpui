@@ -24,7 +24,6 @@ const Counter = Gpui.component({
       px: 18,
       py: 10,
       items_center: true,
-      cursor_pointer: true,
     });
 
     return h.column.style({ size_full: true, bg: "#171924" }).children(
