@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { Effect, Exit, Scope } from "effect";
-import { AsyncResult, Atom } from "effect/reactivity";
 import { GpuiHost } from "effect-gpui";
+import { AsyncResult, Atom } from "effect/reactivity";
+import { Input, EditorMessage, session } from "../client/editor.ts";
 import { Focus } from "../client/model.ts";
 import { makeBoard, Message } from "../client/view.ts";
 import type { Task } from "../rpc.ts";
@@ -18,7 +19,7 @@ function mount() {
   const scope = Scope.makeUnsafe();
   const board = makeBoard(Atom.make(AsyncResult.success(rows)));
 
-  const { root, container } = Effect.runSync(
+  const { root, container, registry } = Effect.runSync(
     GpuiHost.mount(board, {}, { notify: () => {}, onEmit: (target) => targets.push(target) }).pipe(
       Scope.provide(scope),
     ),
@@ -26,6 +27,7 @@ function mount() {
 
   return {
     root,
+    registry,
     container,
     targets,
     key: (key: string) => root.send(Message.Key({ key })),
@@ -46,30 +48,34 @@ test("title bar is draggable and keyboard selection follows visual order across 
   key("v");
   expect(root.model()?.list).toBe(true);
   key("enter");
-  expect(root.model()?.editor?.title).toBe("Last");
+  expect(view.registry.get(session).draft?.title).toBe("Last");
   key("escape");
   key("delete");
-  expect(root.model()?.deleting).toBe(true);
+  expect(view.registry.get(session).deleting).toBe(2);
   key("escape");
-  expect(root.model()?.deleting).toBe(false);
+  expect(view.registry.get(session).deleting).toBeNull();
 });
 
 test("typing shortcuts cannot change the underlying board while editing", async () => {
   await using view = mount();
   const { root, key } = view;
   key("c");
-  root.send(Message.Draft({ title: "Draft" }));
+  view.registry.set(Input.atom, EditorMessage.Draft({ title: "Draft" }));
   for (const chord of ["v", "j", "2", "delete", "?"]) key(chord);
-  expect(root.model()?.editor?.title).toBe("Draft");
+  expect(view.registry.get(session).draft?.title).toBe("Draft");
   expect(root.model()?.list).toBe(false);
   expect(root.model()?.help).toBe(false);
   expect(root.model()?.selected).toBeNull();
-  root.send(Message.Pick({ field: "label" }));
+  await Bun.sleep(0);
+  click(view.container, "Change label");
+  await Bun.sleep(0);
+  expect(button(view.container, "Bug")).toBeDefined();
   key("escape");
-  expect(root.model()?.picker).toBeNull();
-  expect(root.model()?.editor?.title).toBe("Draft");
+  await Bun.sleep(0);
+  expect(find(view.container, (n) => n.attrs.get("accessibility_label") === "Bug")).toBeUndefined();
+  expect(view.registry.get(session).draft?.title).toBe("Draft");
   key("escape");
-  expect(root.model()?.editor).toBeNull();
+  expect(view.registry.get(session).draft).toBeNull();
 });
 
 test("keyboard commands use the filtered view and new issues inherit its label", async () => {
@@ -83,13 +89,13 @@ test("keyboard commands use the filtered view and new issues inherit its label",
   key("j");
   expect(root.model()?.selected).toBe(3);
   key("c");
-  expect(root.model()?.editor?.label).toBe("Bug");
+  expect(view.registry.get(session).draft?.label).toBe("Bug");
   key("escape");
   root.send(Message.Filter({ filter: "Completed" }));
   key("j");
   expect(root.model()?.selected).toBe(2);
   key("c");
-  expect(root.model()?.editor?.stage).toBe("Done");
+  expect(view.registry.get(session).draft?.stage).toBe("Done");
 });
 
 test("priority sorting changes keyboard order without changing the query result", async () => {
@@ -122,7 +128,7 @@ test("card gestures distinguish clicks, cancellations and priority-sorted drops"
   expect(pressed()).toBe(true);
   expect(preview()).toBeUndefined();
   click(container, "Edit ENG-1");
-  expect(view.root.model()?.editor?.title).toBe("First");
+  expect(view.registry.get(session).draft?.title).toBe("First");
   await Bun.sleep(0);
   expect(pressed()).toBe(false);
   expect(preview()).toBeUndefined();
@@ -163,13 +169,14 @@ test("picker focus preserves native text and canceling deletion restores the dra
   const { root, targets, key } = view;
   key("j");
   key("enter");
-  root.send(Message.Draft({ title: "Work in progress" }));
-  root.send(Message.Stage({ stage: "Active" }));
-  root.send(Message.Pick({ field: "priority" }));
+  view.registry.set(Input.atom, EditorMessage.Draft({ title: "Work in progress" }));
+  await Bun.sleep(0);
+  click(view.container, "Active");
+  click(view.container, "Change priority");
   key("escape");
-  root.send(Message.Delete());
+  click(view.container, "Delete");
   key("escape");
-  expect(root.model()?.editor?.title).toBe("Work in progress");
+  expect(view.registry.get(session).draft?.title).toBe("Work in progress");
   key("escape");
 
   expect(targets).toEqual([

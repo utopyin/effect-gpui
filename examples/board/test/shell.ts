@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { app } from "effect-gpui/shell";
+import { session } from "../client/editor.ts";
 import { setup } from "../client/main.ts";
 import { makeBoard } from "../client/view.ts";
 import type { Change, Task } from "../rpc.ts";
@@ -83,23 +84,16 @@ const changes = Atom.fn(({ payload }: { payload: typeof Change.Type }, get) =>
 const Fixture = makeBoard(issues, changes);
 
 export default app(Fixture, {}, (send, cx, restored) => {
-  const input = setup(
-    (message) => {
-      send(message);
-
-      if (message._tag === "Draft") {
-        const text = message.title;
-
-        if (text === "Immediate") console.log("First characters received");
-        if (text === "Immediate again") console.log("Typing after reload");
-        if (text === "Immediate again after click") console.log("Typing after click");
-        if (text === "Immediate again after click after tab") console.log("Typing after tab");
-        if (text.endsWith("threshold.")) console.log("Draft received");
-      }
-    },
-    cx,
-    restored,
-  );
+  const input = setup(send, cx, restored);
+  input.registry.subscribe(session, ({ draft }) => {
+    const text = draft?.title;
+    if (!text) return;
+    if (text === "Immediate") console.log("First characters received");
+    if (text === "Immediate again") console.log("Typing after reload");
+    if (text === "Immediate again after click") console.log("Typing after click");
+    if (text === "Immediate again after click after tab") console.log("Typing after tab");
+    if (text.endsWith("threshold.")) console.log("Draft received");
+  });
 
   return {
     ...input,

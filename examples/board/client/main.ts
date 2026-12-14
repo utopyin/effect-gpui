@@ -1,6 +1,8 @@
+import { AtomRegistry } from "effect/reactivity";
 import { app, type AppContext } from "effect-gpui/shell";
 import { Input, InputState, v_flex } from "gpui-base";
 import { Background, div, svg } from "gpui-kit";
+import { session, Input as EditorInput, EditorMessage } from "./editor.ts";
 import { icons } from "./icons.ts";
 import type { Focus, State } from "./model.ts";
 import { Board, Message } from "./view.ts";
@@ -28,14 +30,25 @@ export function setup(
 
   focus.focus();
   const title = InputState.new({ placeholder: "Issue title" });
-  title.on("change", () => send(Message.Draft({ title: title.value() })));
-  title.on("submit", () => send(Message.Submit()));
-  let editing = !!restored?.editor && !restored.deleting;
+  const registry = AtomRegistry.make();
 
-  if (editing && restored?.editor) {
-    title.set_value(restored.editor.title);
-    cx.timer.after(0, focusTitle);
-  }
+  title.on("change", () =>
+    registry.set(EditorInput.atom, EditorMessage.Draft({ title: title.value() })),
+  );
+  title.on("submit", () => registry.set(EditorInput.atom, EditorMessage.Submit()));
+  let editing = false;
+
+  // Hydration runs after setup and before the first frame.
+  if (restored)
+    cx.timer.after(0, () => {
+      const { draft, deleting } = registry.get(session);
+
+      if (!draft || deleting !== null) return;
+
+      editing = true;
+      title.set_value(draft.title);
+      focusTitle();
+    });
 
   // Tab past the last control returns to board navigation.
   title.on("focus", () => {
@@ -47,6 +60,7 @@ export function setup(
   });
 
   return {
+    registry,
     elements: {
       ...Object.fromEntries(
         Object.keys(icons).map((name) => [name, () => svg(`icons/${name}.svg`)]),
@@ -117,6 +131,7 @@ export function setup(
       anchor.release();
       focus.release();
       title.release();
+      registry.dispose();
     },
   };
 }

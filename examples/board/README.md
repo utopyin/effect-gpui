@@ -119,6 +119,23 @@ changes, dispatches button clicks and checks the rendered tree. A second atom
 registry verifies the saved task, column order and deletion via the live RPC endpoint.
 Each run creates a uniquely named task and removes it.
 
+## Where state lives
+
+[TaskBoard](client/view.ts) owns the selection, filters, sort order, layout and
+shortcut guide. It passes props to child components and handles their typed
+events. [Keyboard shortcuts](client/keyboard.ts) produce the same actions as
+clicks and drops.
+
+- [IssueEditor](client/editor.ts) handles validation, field changes and delete
+  confirmation. The open picker is local to the component. A serializable atom
+  keeps the draft available to the native title input across hot reloads.
+- [Kanban](client/kanban.ts) renders cards and list rows and decides whether a
+  drop moves an issue. A window-local Effect UI provider shares the active
+  gesture with the workspace so the preview can follow the pointer outside
+  the columns.
+- [Sidebar](client/sidebar.ts) emits navigation events and shares the favorite
+  with the toolbar. Hiding the sidebar preserves the favorite.
+
 ## Local services and data
 
 - [The client](client/atoms.ts) uses an Effect `AtomRpc` query and mutation with

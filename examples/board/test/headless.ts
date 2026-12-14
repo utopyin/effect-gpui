@@ -1,8 +1,9 @@
-import assert from "node:assert/strict";
 import { Effect, Exit, Scope } from "effect";
-import { AtomRegistry } from "effect/reactivity";
 import { GpuiHost } from "effect-gpui";
+import { AtomRegistry } from "effect/reactivity";
+import assert from "node:assert/strict";
 import { changeTask, listTasks, reactivityKeys } from "../client/atoms.ts";
+import { Input, EditorMessage } from "../client/editor.ts";
 import { Board, Message } from "../client/view.ts";
 import { find, click, button, press, pointer } from "./controls.ts";
 
@@ -72,7 +73,7 @@ try {
 
   const draft = async (value: string) => {
     input = value;
-    root.send(Message.Draft({ title: value }));
+    registry.set(Input.atom, EditorMessage.Draft({ title: value }));
     await Bun.sleep(0);
   };
 

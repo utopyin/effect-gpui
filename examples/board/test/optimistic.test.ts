@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
 import { Effect, Exit, Scope } from "effect";
-import { AsyncResult, Atom } from "effect/reactivity";
 import { GpuiHost } from "effect-gpui";
+import { AsyncResult, Atom } from "effect/reactivity";
+import { Input, EditorMessage, session } from "../client/editor.ts";
 import { Focus } from "../client/model.ts";
 import { makeBoard, Message } from "../client/view.ts";
 import type { Change, Task } from "../rpc.ts";
-import { press, pointer } from "./controls.ts";
+import { click, press, pointer } from "./controls.ts";
 
 const first: Task = { id: 1, title: "First", stage: "Backlog", priority: "Low", label: "Design" };
 const second: Task = { ...first, id: 2, title: "Second" };
@@ -42,8 +43,9 @@ function mount() {
   return {
     requests,
     focus,
-    container,
     root,
+    registry,
+    container,
     key: (key: string) => root.send(Message.Key({ key })),
     text: () => texts(container),
     publish: (rows: readonly Task[], waiting = false) =>
@@ -55,10 +57,10 @@ function mount() {
 test("a create appears before the RPC and stays visible until the assigned ID arrives", async () => {
   await using view = mount();
   view.key("c");
-  view.root.send(Message.Draft({ title: "  Third  " }));
-  view.root.send(Message.Submit());
+  view.registry.set(Input.atom, EditorMessage.Draft({ title: "  Third  " }));
+  view.registry.set(Input.atom, EditorMessage.Submit());
   await Bun.sleep(0);
-  expect(view.root.model()?.editor).toBeNull();
+  expect(view.registry.get(session).draft).toBeNull();
   expect(view.text()).toContain("Third");
   expect(view.text()).toContain("Creating…");
   expect(view.focus.at(-1)).toEqual(Focus.Workspace());
@@ -76,10 +78,15 @@ test("a create appears before the RPC and stays visible until the assigned ID ar
 test("a failed edit restores the original card, unsaved fields and native title focus", async () => {
   await using view = mount();
   view.root.send(Message.Edit({ id: 1 }));
-  view.root.send(Message.Draft({ title: "  Renamed  " }));
-  view.root.send(Message.Label({ label: "Bug" }));
-  view.root.send(Message.Priority({ priority: "High" }));
-  view.root.send(Message.Submit());
+  view.registry.set(Input.atom, EditorMessage.Draft({ title: "  Renamed  " }));
+  await Bun.sleep(0);
+  click(view.container, "Change label");
+  await Bun.sleep(0);
+  click(view.container, "Bug");
+  click(view.container, "Change priority");
+  await Bun.sleep(0);
+  click(view.container, "High");
+  view.registry.set(Input.atom, EditorMessage.Submit());
   await Bun.sleep(0);
   expect(view.text()).toContain("Renamed");
   expect(view.text()).toContain("Bug");
@@ -88,7 +95,7 @@ test("a failed edit restores the original card, unsaved fields and native title 
   await Bun.sleep(0);
   expect(view.text()).toContain("First");
 
-  expect(view.root.model()?.editor).toMatchObject({
+  expect(view.registry.get(session).draft).toMatchObject({
     title: "  Renamed  ",
     label: "Bug",
     priority: "High",
@@ -96,7 +103,7 @@ test("a failed edit restores the original card, unsaved fields and native title 
 
   expect(view.focus.at(-1)).toEqual(Focus.Title({ value: "  Renamed  " }));
   expect(view.text()).toContain("Could not save your changes. Try again.");
-  view.root.send(Message.Submit());
+  view.registry.set(Input.atom, EditorMessage.Submit());
   await Bun.sleep(0);
   view.publish([{ ...first, title: "Renamed", label: "Bug", priority: "High" }, second]);
   view.requests[1]!.finish(true);
@@ -113,12 +120,12 @@ test("failed deletion restores the issue without disturbing a newer editor", asy
   view.key("enter");
   await Bun.sleep(0);
   expect(view.text()).not.toContain("First");
-  expect(view.root.model()?.deleting).toBe(false);
+  expect(view.registry.get(session).deleting).toBeNull();
   view.key("c");
-  view.root.send(Message.Draft({ title: "Unrelated" }));
+  view.registry.set(Input.atom, EditorMessage.Draft({ title: "Unrelated" }));
   view.requests[0]!.finish(false);
   await Bun.sleep(0);
-  expect(view.root.model()?.editor?.title).toBe("Unrelated");
+  expect(view.registry.get(session).draft?.title).toBe("Unrelated");
   expect(view.focus.at(-1)).toEqual(Focus.Title({ value: "" }));
   view.key("escape");
   await Bun.sleep(0);
@@ -153,20 +160,20 @@ test("rapid drops and keyboard moves are projected in order and survive an earli
 test("failed creates leave no phantom cards and the draft can be recovered after other edits", async () => {
   await using view = mount();
   view.key("c");
-  view.root.send(Message.Draft({ title: "Not saved" }));
-  view.root.send(Message.Submit());
+  view.registry.set(Input.atom, EditorMessage.Draft({ title: "Not saved" }));
+  view.registry.set(Input.atom, EditorMessage.Submit());
   view.key("c");
-  view.root.send(Message.Draft({ title: "Still typing" }));
+  view.registry.set(Input.atom, EditorMessage.Draft({ title: "Still typing" }));
   await Bun.sleep(0);
   view.requests[0]!.finish(false);
   await Bun.sleep(0);
-  expect(view.root.model()?.editor?.title).toBe("Still typing");
+  expect(view.registry.get(session).draft?.title).toBe("Still typing");
   expect(view.text()).not.toContain("Not saved");
   view.key("escape");
   await Bun.sleep(0);
   expect(view.text()).toContain("Review draft");
   view.root.send(Message.Review());
-  expect(view.root.model()?.editor?.title).toBe("Not saved");
+  expect(view.registry.get(session).draft?.title).toBe("Not saved");
   expect(view.focus.at(-1)).toEqual(Focus.Title({ value: "Not saved" }));
   expect(view.requests).toHaveLength(1);
 });

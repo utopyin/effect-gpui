@@ -3,15 +3,15 @@ import { UiSchema } from "effect/ui";
 import { Change, labels, priorities, stages, Task } from "../rpc.ts";
 
 export const Stage = Schema.Literals(stages);
-const Field = Schema.Literals(["priority", "label"]);
-
-const Editor = Schema.Struct({
+export const Draft = Schema.Struct({
   id: Schema.NullOr(Schema.Int),
   title: Schema.String,
   stage: Stage,
   priority: Schema.Literals(priorities),
   label: Schema.Literals(labels),
 });
+
+export type Draft = typeof Draft.Type;
 
 export const views = ["All issues", "Open", "Completed"] as const;
 export const Filter = Schema.Literals([...views, ...labels]);
@@ -35,9 +35,9 @@ export function matches(issue: Task, filter: Filter) {
   }
 }
 
-const Write = Schema.Struct({
+export const Write = Schema.Struct({
   payload: Change,
-  draft: Schema.NullOr(Editor),
+  draft: Schema.NullOr(Draft),
   interrupted: Schema.optional(Schema.Boolean),
 });
 
@@ -49,18 +49,14 @@ const Pending = Schema.Struct({
 });
 
 export const Model = Schema.Struct({
-  editor: Schema.NullOr(Editor),
-  picker: Schema.NullOr(Field),
   selected: Schema.NullOr(Schema.Int),
   list: Schema.Boolean,
   sidebar: Schema.Boolean,
   filter: Filter,
   byPriority: Schema.Boolean,
   help: Schema.Boolean,
-  deleting: Schema.Boolean,
   pending: Schema.Union([Schema.Literal(false), Pending]),
   failures: Schema.Array(Write),
-  saveError: Schema.Boolean,
 });
 export type State = typeof Model.Type;
 
@@ -78,33 +74,24 @@ export const navigation = {
 
 export const Message = UiSchema.TaggedEnum({
   ...navigation,
+  Edit: { id: Schema.Int },
+  RequestDelete: { id: Schema.Int },
+  Select: { id: Schema.NullOr(Schema.Int) },
   Move: { id: Schema.Int, stage: Stage, beforeId: Schema.NullOr(Schema.Int) },
+  Save: { write: Write },
   Focus: { target: Focus },
   Outside: { position: Schema.Struct({ x: Schema.Finite, y: Schema.Finite }) },
   CancelDrag: {},
-  Edit: { id: Schema.Int },
-  Draft: { title: Schema.String },
-  Stage: { stage: Stage },
-  Pick: { field: Field },
-  Priority: { priority: Schema.Literals(priorities) },
-  Label: { label: Schema.Literals(labels) },
-  Submit: {},
-  Cancel: {},
-  Delete: {},
   Stored: {},
   Failed: {},
+  Favorite: {},
   Review: {},
   Dismiss: {},
   Reload: {},
   Sidebar: {},
-  Favorite: {},
   Sort: {},
   Key: { key: Schema.String },
 });
-
-export function valid(title: string) {
-  return title.trim().length > 0 && title.trim().length <= 120;
-}
 
 export function visibleIssues(
   rows: ReadonlyArray<Task>,

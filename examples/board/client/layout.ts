@@ -1,17 +1,11 @@
 import type { Atom } from "effect/reactivity";
 import type { Gpui } from "effect-gpui";
-import { labels, priorities, stages } from "../rpc.ts";
-import { Kanban, preview, type Gesture } from "./kanban.ts";
 import type { listTasks } from "./atoms.ts";
-import { Message, type State, type Write, isView, valid, views } from "./model.ts";
+import { IssueEditor } from "./editor.ts";
+import { Kanban, preview, type Gesture } from "./kanban.ts";
+import { Message, type State, type Write, isView, views } from "./model.ts";
 import { Sidebar, sidebarWidth, viewIcons } from "./sidebar.ts";
 import {
-  panel,
-  dialogEdge,
-  priority,
-  primary,
-  stageName,
-  status,
   backdrop,
   cap,
   chrome,
@@ -36,98 +30,6 @@ import {
 
 type H = Gpui.H<typeof Message.Type>;
 
-function editor(
-  h: H,
-  form: NonNullable<State["editor"]>,
-  picker: State["picker"],
-  failed: boolean,
-) {
-  const creating = form.id === null;
-  const save = creating ? "Create issue" : "Save changes";
-
-  const option = (active: boolean) =>
-    ({
-      bg: active ? "#37373D" : panel,
-      border: hairline,
-      border_color: active ? "#404046" : dialogEdge,
-    }) as const;
-
-  return dialog(h, 610).children(
-    h.row
-      .style({ px: 18, pt: 14, gap: 7, items_center: true, text_color: dim, ...type.title })
-      .children(
-        icon(h, "engineering", gold),
-        "Engineering",
-        icon(h, "chevron", faint, 12),
-        h.div.style({ text_color: ink }).children(form.id === null ? "New issue" : code(form.id)),
-        h.div.style({ flex_1: true }),
-        control(h, "Close", Message.Cancel()).style({ px: 4 }).children(icon(h, "close")),
-      ),
-    h.column.style({ px: 18, py: 14, gap: 13 }).children(
-      h.column.id("title-target").children(
-        h.el("title").attr("accessibility_label", "Issue title").prop("style", {
-          font_family: family,
-          text_size: 17,
-          font_weight: 500,
-          text_color: ink,
-          w_full: true,
-          h: 34,
-          py: 5,
-          bg: panel,
-        }),
-      ),
-      form.title.trim().length > 120 &&
-        h.div.style({ text_color: "#FF9898" }).children("Use at most 120 characters."),
-      h.row.style({ gap: 6, items_center: true, flex_wrap: true }).children(
-        stages.map((stage) =>
-          control(h, stage, Message.Stage({ stage }))
-            .style(option(form.stage === stage))
-            .children(icon(h, stage, status[stage], 14), stageName[stage]),
-        ),
-        control(h, "Change priority", Message.Pick({ field: "priority" }))
-          .style(option(picker === "priority"))
-          .children(priority(h, form.priority), form.priority, icon(h, "down", dim, 12)),
-        control(h, "Change label", Message.Pick({ field: "label" }))
-          .style(option(picker === "label"))
-          .children(label(h, form.label), icon(h, "down", dim, 12)),
-      ),
-      picker &&
-        h.row
-          .style({
-            gap: 6,
-            pt: 11,
-            border_t: hairline,
-            border_color: edge,
-            items_center: true,
-            flex_wrap: true,
-          })
-          .children(
-            picker === "priority"
-              ? priorities.map((value) =>
-                  control(h, value, Message.Priority({ priority: value }))
-                    .style(option(form.priority === value))
-                    .children(priority(h, value), value),
-                )
-              : labels.map((value) =>
-                  control(h, value, Message.Label({ label: value }))
-                    .style(option(form.label === value))
-                    .children(label(h, value)),
-                ),
-          ),
-      failed &&
-        h.div.style({ text_color: "#F08B88" }).children("Could not save your changes. Try again."),
-    ),
-    h.row
-      .style({ px: 18, py: 12, gap: 8, items_center: true, border_t: hairline, border_color: edge })
-      .children(
-        !creating && control(h, "Delete", Message.Delete()).children(icon(h, "trash"), "Delete"),
-        h.div.style({ flex_1: true }),
-        control(h, "Cancel", Message.Cancel()).children("Cancel"),
-        primary(h, save, Message.Submit(), !valid(form.title)).children(save),
-      ),
-  );
-}
-
 const shortcuts = [
   ["Tab / ⇧ Tab", "Move focus"],
   ["C", "New issue"],
@@ -143,50 +45,26 @@ const shortcuts = [
   ["Esc", "Cancel or close"],
 ] as const;
 
-function overlay(h: H, model: State) {
-  if (!model.help && !model.deleting && !model.editor) return undefined;
-
-  const content = model.help
-    ? dialog(h, 370).children(
-        h.row
-          .style({ px: 18, pt: 14, items_center: true, justify_between: true, ...type.heading })
-          .children(
-            "Keyboard shortcuts",
-            control(h, "Close", Message.Help()).children(icon(h, "close")),
+function help(h: H) {
+  return backdrop(h).children(
+    dialog(h, 370).children(
+      h.row
+        .style({ px: 18, pt: 14, items_center: true, justify_between: true, ...type.heading })
+        .children(
+          "Keyboard shortcuts",
+          control(h, "Close", Message.Help()).children(icon(h, "close")),
+        ),
+      h.column
+        .style({ px: 18, py: 14, gap: 10 })
+        .children(
+          shortcuts.map(([key, action]) =>
+            h.row
+              .style({ items_center: true, justify_between: true })
+              .children(action, cap(h, key)),
           ),
-        h.column
-          .style({ px: 18, py: 14, gap: 10 })
-          .children(
-            shortcuts.map(([key, action]) =>
-              h.row
-                .style({ items_center: true, justify_between: true })
-                .children(action, cap(h, key)),
-            ),
-          ),
-      )
-    : model.deleting
-      ? dialog(h, 380).children(
-          h.column
-            .style({ p: 18, gap: 10 })
-            .children(
-              h.div
-                .style({ ...type.heading, text_size: 15 })
-                .children(`Delete ${code(model.selected!)}?`),
-              h.div.style({ text_color: dim }).children("This action cannot be undone."),
-              h.row
-                .style({ gap: 8, pt: 8 })
-                .children(
-                  h.div.style({ flex_1: true }),
-                  control(h, "Keep", Message.Cancel()).children("Keep"),
-                  control(h, "Delete issue", Message.Delete())
-                    .style({ bg: "#AE3B46", text_color: ink })
-                    .children("Delete issue"),
-                ),
-            ),
-        )
-      : editor(h, model.editor!, model.picker, model.saveError);
-
-  return backdrop(h).children(content);
+        ),
+    ),
+  );
 }
 
 function titlebar(h: H, sidebar: boolean, locked: boolean) {
@@ -319,11 +197,21 @@ export function renderBoard(
   h: H,
   model: State,
   tasks: Atom.Type<typeof listTasks>,
-  favorite: boolean,
-  drag: Gesture | null,
+  {
+    failure,
+    editing,
+    pending,
+    favorite,
+    drag,
+  }: {
+    failure: Write | undefined;
+    editing: boolean;
+    pending: boolean;
+    favorite: boolean;
+    drag: Gesture | null;
+  },
 ) {
-  const failure = model.failures[0];
-  const locked = !!model.editor || model.deleting || model.help;
+  const locked = editing || model.help;
 
   const dragged =
     drag?.position && tasks._tag === "Success"
@@ -341,7 +229,7 @@ export function renderBoard(
       overflow_hidden: true,
     })
     .children(
-      h.lazy(toolbar, model, locked, tasks.waiting, !!model.pending, favorite),
+      h.lazy(toolbar, model, locked, tasks.waiting, pending, favorite),
       failure &&
         !locked &&
         h.row
@@ -402,13 +290,7 @@ export function renderBoard(
           pane,
         ),
       dragged && drag && preview(h, drag, dragged),
-      overlay(h, model),
-      // GPUI moves focus using the previous frame. Keep the retained input
-      // last while closed so the opening shortcut can focus it immediately.
-      (!model.editor || model.deleting) &&
-        h.column
-          .id("title-target")
-          .style({ absolute: true, size: 1, opacity: 0, overflow_hidden: true })
-          .children(h.el("title")),
+      model.help && help(h),
+      IssueEditor(h, { onEmit: (event) => event }),
     );
 }
