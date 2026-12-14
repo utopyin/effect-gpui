@@ -9,4 +9,4 @@ Run apps in effect-gpui-host, a native host that embeds QuickJS on its own threa
 - Custom native elements are Rust functions registered on your own host build with `Host::element`.
 - `defineApp` takes `id`, `version` and `host` instead of `shell` and `manifest`. `check --print-spec` is now `check --print-tree`, and `bundle` writes a signed macOS `.app` and `.dmg`.
 - `effect-gpui/desktop` adds `Maximize`, `ToggleFullscreen`, `Minimize` and `Quit` Commands.
-- macOS only for now.
+- On Apple Silicon Macs, installing effect-gpui now includes the matching native host as an optional dependency.

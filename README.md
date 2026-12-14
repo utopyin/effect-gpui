@@ -42,14 +42,14 @@ bun add effect-gpui effect@~4.2.1
 bun add -d @effect/platform-bun
 ```
 
-The prebuilt host package isn't published yet. Clone this repository and
-build the host with rustup and Rust 1.100.1, then point `EFFECT_GPUI_HOST`, or
-`host` in `defineApp`, at the binary:
+Starting with 0.4.0, installs on Apple Silicon Macs include
+`@effect-gpui/host-darwin-arm64` automatically. Keep optional dependencies
+enabled. No Rust toolchain is needed to run or bundle an app.
 
-```sh
-bun install
-bun run host   # crates/host/target/release/effect-gpui-host
-```
+For a custom host or an Intel Mac, build from the matching release with
+`bun install` and `bun run host` (rustup and Rust 1.100.1). Set
+`EFFECT_GPUI_HOST` or `host` in `defineApp` to the resulting
+`crates/host/target/release/effect-gpui-host` binary.
 
 ## Quick start
 

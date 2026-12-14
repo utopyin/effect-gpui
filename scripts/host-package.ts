@@ -11,7 +11,7 @@ if (!(await Bun.file(`${root}packages/${name}/package.json`).exists())) {
   process.exit(1);
 }
 
-await $`cargo +1.100.1 build --release`.cwd(`${root}crates/host`);
+await $`cargo +1.100.1 build --release --locked`.cwd(`${root}crates/host`);
 await mkdir(bin, { recursive: true });
 await copyFile(`${root}crates/host/target/release/effect-gpui-host`, `${bin}/effect-gpui-host`);
 await chmod(`${bin}/effect-gpui-host`, 0o755);

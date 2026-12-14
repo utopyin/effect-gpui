@@ -16,7 +16,8 @@ permissions:
 
 jobs:
   release:
-    runs-on: ubuntu-latest
+    # Build the native npm package on Apple Silicon before publishing.
+    runs-on: macos-15
     # npm's trusted publisher is bound to this environment, which only main can use.
     environment: npm
     steps:
@@ -32,6 +33,8 @@ jobs:
           node-version: 24
 
       - run: npm install -g npm@^11.15.0
+
+      - run: rustup toolchain install 1.100.1 --profile minimal
 
       - run: bun install --frozen-lockfile
 
