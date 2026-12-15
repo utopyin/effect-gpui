@@ -3,51 +3,138 @@ name: Release
 on:
   push:
     branches: [main]
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "crates/host/**"
+      - "packages/host-*/**"
+      - "scripts/*host*.ts"
 
 concurrency:
-  group: release
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
-  contents: write
-  pull-requests: write
-  # npm trusted publishing exchanges the workflow's OIDC token for a publish token.
-  id-token: write
+  contents: read
 
 jobs:
-  release:
-    # Build the native npm package on Apple Silicon before publishing.
-    runs-on: macos-15
-    # npm's trusted publisher is bound to this environment, which only main can use.
-    environment: npm
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      build-hosts: ${{ steps.plan.outputs.build-hosts }}
     steps:
       - uses: actions/checkout@v5
-
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.4
-
-      # changeset publish runs the npm CLI, and trusted publishing needs npm 11.5.1 or later.
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-
-      - run: npm install -g npm@^11.15.0
-
-      - run: rustup toolchain install 1.100.1 --profile minimal
-
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
       - run: bun install --frozen-lockfile
-
       - run: bun run check
       - run: bun run test:lint
       - run: bun run test
 
-      # With pending changesets, open or update the release pull request.
-      # Once it's merged, publish the new version to npm and tag a GitHub release.
-      - id: changesets
-        # v2 is the line that supports @changesets/cli v3. It reads published packages from
-        # the CHANGESETS_OUTPUT file, which bun run passes through to changeset publish.
-        uses: changesets/action@v2
+      # A main push with pending changesets only updates the version PR.
+      - id: plan
+        run: |
+          pending=$(git ls-files '.changeset/*.md' ':!.changeset/README.md')
+          if [[ "$GITHUB_EVENT_NAME" == push && -n "$pending" ]]; then
+            echo "build-hosts=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build-hosts=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.plan.outputs.build-hosts == 'true'
+        run: bun run --cwd examples/counter build
+      - if: steps.plan.outputs.build-hosts == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: counter
+          path: examples/counter/dist/app/
+          if-no-files-found: error
+
+  hosts:
+    needs: check
+    if: needs.check.outputs.build-hosts == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, target: darwin-arm64 }
+          - { runner: macos-15-intel, target: darwin-x64 }
+          - { runner: ubuntu-24.04-arm, target: linux-arm64 }
+          - { runner: ubuntu-24.04, target: linux-x64 }
+          - { runner: windows-11-arm, target: win32-arm64 }
+          - { runner: windows-2025, target: win32-x64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-x11-dev libwayland-dev libfontconfig1-dev \
+            libx11-xcb-dev libxrandr-dev libvulkan-dev libssl-dev libclang-dev \
+            libxcb-xkb-dev libasound2-dev libxdo-dev libsqlite3-dev libzstd-dev
+      - if: matrix.target == 'win32-arm64'
+        name: Select native Rust and the Windows SDK shader compiler
+        shell: pwsh
+        run: |
+          rustup set default-host aarch64-pc-windows-msvc
+          $fxc = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\fxc.exe" |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if ($fxc) { "GPUI_FXC_PATH=$($fxc.FullName)" >> $env:GITHUB_ENV }
+      - run: rustup toolchain install 1.100.1 --profile minimal
+      - run: node scripts/host-package.ts
+      - uses: actions/download-artifact@v4
+        with:
+          name: counter
+          path: counter
+      - name: Run the counter with the packaged host
+        shell: bash
+        run: ./packages/host-${{ matrix.target }}/bin/effect-gpui-host${{ runner.os == 'Windows' && '.exe' || '' }} check counter
+      - uses: actions/upload-artifact@v4
+        with:
+          name: host-${{ matrix.target }}
+          path: packages/host-${{ matrix.target }}/bin/
+          if-no-files-found: error
+
+  release:
+    needs: [check, hosts]
+    if: >-
+      !cancelled() && github.event_name == 'push' && needs.check.result == 'success' &&
+      (needs.hosts.result == 'success' || needs.check.outputs.build-hosts == 'false')
+    runs-on: macos-15
+    environment: npm
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm install -g npm@^11.15.0
+      - run: bun install --frozen-lockfile
+      - if: needs.hosts.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: host-*
+          path: artifacts
+      - if: needs.hosts.result == 'success'
+        name: Restore executable permissions lost during artifact transfer
+        run: |
+          for artifact in artifacts/host-*; do
+            mv "$artifact" "packages/${artifact##*/}/bin"
+          done
+          chmod +x packages/host-*/bin/effect-gpui-host
+      - uses: changesets/action@v2
         with:
           version-script: bun run version-packages
           publish-script: bun run publish-packages

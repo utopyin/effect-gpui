@@ -72,7 +72,7 @@
     "example": "bun run --cwd examples/counter dev",
     "changeset": "changeset",
     "version-packages": "changeset version && bun install --lockfile-only",
-    "publish-packages": "bun run build && bun run host:package && bun run example:check && changeset publish",
+    "publish-packages": "node scripts/verify-host.ts && bun run build && bun run example:check && changeset publish",
     "release": "bun run check && bun run test:lint && bun run test && bun run publish-packages",
     "board": "bun run --cwd examples/board dev",
     "board:headless": "bun run --cwd examples/board dev --include Api",
