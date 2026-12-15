@@ -6,10 +6,10 @@
     "./resource": "./resource.ts"
   },
   "scripts": {
-    "build": "node --conditions=effect-gpui-source build.ts bundle",
-    "dev": "node --conditions=effect-gpui-source build.ts dev",
-    "start": "node --conditions=effect-gpui-source build.ts start",
-    "check": "node --conditions=effect-gpui-source build.ts check --print-tree"
+    "build": "bun --conditions=effect-gpui-source build.ts bundle",
+    "dev": "bun --conditions=effect-gpui-source build.ts dev",
+    "start": "bun --conditions=effect-gpui-source build.ts start",
+    "check": "bun --conditions=effect-gpui-source build.ts check --print-tree"
   },
   "dependencies": {
     "effect": "4.2.1",

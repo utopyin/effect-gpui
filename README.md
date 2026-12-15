@@ -35,11 +35,9 @@ to the UI thread as node records, and GPUI draws them.
 
 ## Install
 
-This example uses Node.js to run the build script.
-
 ```sh
-npm install effect-gpui effect@~4.2.1
-npm install -D @effect/platform-node@~4.2.1
+bun add effect-gpui effect@~4.2.1
+bun add -D @effect/platform-node@~4.2.1
 ```
 
 Keep optional dependencies enabled to install the matching native host.
@@ -99,12 +97,12 @@ Cli.run(app).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain);
 ```
 
 ```sh
-node build.ts dev     # open a window with hot reload
-node build.ts start   # one-shot build and run
-node build.ts bundle  # portable folder on Linux and Windows, .app and .dmg on macOS
+bun build.ts dev     # open a window with hot reload
+bun build.ts start   # one-shot build and run
+bun build.ts bundle  # portable folder on Linux and Windows, .app and .dmg on macOS
 ```
 
-`node build.ts check` runs the app in the host without a window, for CI.
+`bun build.ts check` runs the app in the host without a window, for CI.
 
 ## Examples
 

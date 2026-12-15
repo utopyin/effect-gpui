@@ -7,14 +7,14 @@ The `dev` subcommand bundles your entry into `dist/dev`, runs
 `effect-gpui-host run --watch` on it and rebuilds on save:
 
 ```sh
-node build.ts dev
+bun build.ts dev
 ```
 
 See [Getting started](/docs/getting-started#build-and-run) for the `build.ts`
 script. Without the CLI, call `dev(app)` from `effect-gpui/build`, or the
 Promise helper `watchApp("main.ts", "dist/dev")`.
 
-Node watches local imports from Rolldown, including workspace source. A build error leaves the
+The build watches local imports, including workspace source. A build error leaves the
 last working bundle running. A successful build replaces `main.js` in one
 step. The host sees the change, disposes the old JS runtime and starts a fresh
 one in the same window. The new app restores compatible state from session

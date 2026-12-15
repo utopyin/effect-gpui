@@ -5,13 +5,13 @@ description: Install effect-gpui, write a counter and run it in effect-gpui-host
 
 ## Install
 
-```npm
-npm i effect-gpui effect@~4.2.1
-npm i -D @effect/platform-node@~4.2.1
+```sh
+bun add effect-gpui effect@~4.2.1
+bun add -D @effect/platform-node@~4.2.1
 ```
 
-Use [Node.js](https://nodejs.org/) 24 or later to run the TypeScript build script.
-Rolldown comes with effect-gpui and bundles the app for QuickJS.
+This guide uses Bun. The same build script also runs under Node.js with
+TypeScript support.
 
 ## The host
 
@@ -103,11 +103,11 @@ Cli.run(app).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain);
 ```
 
 ```sh
-node build.ts build         # one-shot bundle in dist/app
-node build.ts start         # build, then open the app
-node build.ts dev           # opens a window and reloads on save
-node build.ts bundle        # package for the current system
-node build.ts --help        # every subcommand and flag
+bun build.ts build         # one-shot bundle in dist/app
+bun build.ts start         # build, then open the app
+bun build.ts dev           # opens a window and reloads on save
+bun build.ts bundle        # package for the current system
+bun build.ts --help        # every subcommand and flag
 ```
 
 The build emits one ES module, `main.js`, and an `effect-gpui.json` with the
@@ -119,7 +119,7 @@ app's name and window settings. The host reads both.
 the app throws or renders nothing, which makes it handy in CI:
 
 ```sh
-node build.ts check --print-tree
+bun build.ts check --print-tree
 ```
 
 `--print-tree` prints the rendered node tree. `check` also builds and checks

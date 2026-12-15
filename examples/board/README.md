@@ -102,7 +102,7 @@ the app before you share it. The packaged app still talks to the API at
 `127.0.0.1:4615`, so start the stack first.
 
 The app is described once in [client/build.ts](client/build.ts). Run
-`node build.ts --help` in `client/` for the other tasks.
+`bun --conditions=effect-gpui-source build.ts --help` in `client/` for the other tasks.
 
 ## Test without opening the desktop app
 
@@ -115,7 +115,7 @@ To try native input by hand, run the fixture in a window:
 
 ```sh
 cd examples/board/client
-node build.ts build --target fixture
+bun --conditions=effect-gpui-source build.ts build --target fixture
 ../../../crates/host/target/release/effect-gpui-host run ../dist/fixture
 ```
 
