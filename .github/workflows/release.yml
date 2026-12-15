@@ -97,7 +97,6 @@ jobs:
           name: counter
           path: counter
       - name: Run the counter with the packaged host
-        shell: bash
         run: ./packages/host-${{ matrix.target }}/bin/effect-gpui-host${{ runner.os == 'Windows' && '.exe' || '' }} check counter
       - uses: actions/upload-artifact@v4
         with:
