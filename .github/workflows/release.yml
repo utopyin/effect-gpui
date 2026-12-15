@@ -8,6 +8,10 @@ on:
       - ".github/workflows/release.yml"
       - "crates/host/**"
       - "packages/host-*/**"
+      # Changesets edits only these files inside each host package. Filter at
+      # the trigger so GitHub never requests approval for a version-only PR.
+      - "!packages/host-*/package.json"
+      - "!packages/host-*/CHANGELOG.md"
       - "scripts/*host*.ts"
 
 concurrency:
