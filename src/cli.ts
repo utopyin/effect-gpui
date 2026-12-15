@@ -45,7 +45,7 @@ export const command = (app: Build.AppConfig) => {
   ).pipe(Command.withDescription("Build the app and its fixtures, then run each without a window"));
 
   const bundle = Command.make("bundle", {}, () => Build.bundle(app)).pipe(
-    Command.withDescription(`Package ${app.name}.app, and ${app.name}.dmg on macOS`),
+    Command.withDescription(`Package ${app.name} for this system (.app and .dmg on macOS)`),
   );
 
   return Command.make(app.name).pipe(

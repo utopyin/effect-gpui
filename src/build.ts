@@ -25,6 +25,7 @@ import {
   Stream,
 } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { hostPackage, stageBundle } from "./packaging.ts";
 
 /** A bundle, a hook or a host command failed. */
 export class BuildError extends Schema.TaggedError<BuildError>()("BuildError", {
@@ -186,7 +187,7 @@ export interface DesktopConfig {
 export type Dynamic<A> = A | (() => A | PromiseLike<A>);
 
 export interface AppConfig {
-  /** Display name: the window title, the `.app` and the `.dmg`. */
+  /** Display name for the window and packaged application. */
   readonly name: string;
   /** Reverse-DNS bundle identifier. Defaults to `local.effect-gpui.<name>`. */
   readonly id?: string;
@@ -284,10 +285,10 @@ export const hostBinary = (app?: AppConfig): string => {
   if (app?.host) return app.host;
   if (process.env.EFFECT_GPUI_HOST) return process.env.EFFECT_GPUI_HOST;
 
-  const prebuilt = `@effect-gpui/host-${process.platform}-${process.arch}/bin/effect-gpui-host`;
+  const { file, specifier } = hostPackage(process.platform, process.arch);
 
   try {
-    const installed = fileURLToPath(import.meta.resolve(prebuilt));
+    const installed = fileURLToPath(import.meta.resolve(specifier));
     if (existsSync(installed)) return installed;
   } catch {
     // Not installed: fall through to a local build.
@@ -295,14 +296,14 @@ export const hostBinary = (app?: AppConfig): string => {
 
   for (const profile of ["release", "debug"]) {
     const local = fileURLToPath(
-      new URL(`../crates/host/target/${profile}/effect-gpui-host`, import.meta.url),
+      new URL(`../crates/host/target/${profile}/${file}`, import.meta.url),
     );
 
     if (existsSync(local)) return local;
   }
 
   for (const dir of process.env.PATH?.split(delimiter) ?? []) {
-    const candidate = resolve(dir, "effect-gpui-host");
+    const candidate = resolve(dir, file);
 
     try {
       accessSync(candidate, constants.X_OK);
@@ -312,7 +313,7 @@ export const hostBinary = (app?: AppConfig): string => {
     }
   }
 
-  return "effect-gpui-host";
+  return file;
 };
 
 /** Run a command with inherited stdio and fail unless it exits with 0. */
@@ -426,9 +427,8 @@ const makeIcon = Effect.fnUntraced(function* (png: string, icns: string) {
 });
 
 /**
- * Build the app and package it as a macOS `.app`: the host executable, the
- * bundle in `Contents/Resources/app` and an `Info.plist`. On macOS, also
- * pack a drag-to-install `.dmg`.
+ * Package the app for this system. Linux and Windows get a directory with
+ * the executable beside `app/`. macOS gets a signed `.app` and a `.dmg`.
  */
 export const bundle = Effect.fn("bundle")(function* (app: AppConfig) {
   const fs = yield* FileSystem.FileSystem;
@@ -438,12 +438,6 @@ export const bundle = Effect.fn("bundle")(function* (app: AppConfig) {
   // Start from an empty app folder so no stale file reaches the bundle.
   yield* fs.remove(path.join(root, "app"), { recursive: true, force: true });
   const outdir = yield* build(app);
-  const out = path.join(root, "bundle");
-  const config = hostConfig(app);
-  const bundlePath = path.join(out, `${app.name}.app`);
-  const contents = path.join(bundlePath, "Contents");
-  // A name with no ASCII letters or digits still needs an executable name.
-  const executable = app.name.replace(/[^A-Za-z0-9 _.-]/g, "").trim() || "effect-gpui-app";
   const host = hostBinary(app);
 
   if (!(yield* fs.exists(host))) {
@@ -452,11 +446,25 @@ export const bundle = Effect.fn("bundle")(function* (app: AppConfig) {
     });
   }
 
-  yield* fs.remove(out, { recursive: true, force: true });
-  yield* fs.makeDirectory(path.join(contents, "MacOS"), { recursive: true });
-  yield* fs.copy(outdir, path.join(contents, "Resources", "app"));
-  yield* fs.copyFile(host, path.join(contents, "MacOS", executable));
-  yield* fs.chmod(path.join(contents, "MacOS", executable), 0o755);
+  const {
+    app: bundlePath,
+    name,
+    executable,
+    contents,
+  } = yield* stageBundle({
+    platform: process.platform,
+    displayName: app.name,
+    host,
+    source: outdir,
+    out: path.join(root, "bundle"),
+  });
+
+  if (!contents) {
+    yield* Console.log(`Packaged ${bundlePath}`);
+    return { app: bundlePath };
+  }
+
+  const config = hostConfig(app);
 
   const info: Record<string, string | boolean> = {
     CFBundleName: app.name,
@@ -472,7 +480,7 @@ export const bundle = Effect.fn("bundle")(function* (app: AppConfig) {
     ...(app.desktop?.activation === "accessory" && { LSUIElement: true }),
   };
 
-  if (app.icon && process.platform === "darwin") {
+  if (app.icon) {
     yield* makeIcon(path.resolve(app.icon), path.join(contents, "Resources", "AppIcon.icns"));
     info.CFBundleIconFile = "AppIcon";
   }
@@ -480,18 +488,16 @@ export const bundle = Effect.fn("bundle")(function* (app: AppConfig) {
   yield* fs.writeFileString(path.join(contents, "Info.plist"), plist(info));
   yield* Console.log(`Packaged ${bundlePath}`);
 
-  if (process.platform !== "darwin") return { app: bundlePath };
-
   // Sign ad hoc so Gatekeeper accepts the copied executable on this Mac.
   yield* exec("codesign", ["--force", "--deep", "--sign", "-", bundlePath], { quiet: true });
 
-  const dmg = path.join(root, `${app.name}.dmg`);
+  const dmg = path.join(root, `${name}.dmg`);
   const staging = yield* fs.makeTempDirectoryScoped({ prefix: "effect-gpui-dmg-" });
 
-  yield* fs.copy(bundlePath, path.join(staging, `${app.name}.app`));
+  yield* fs.copy(bundlePath, path.join(staging, `${name}.app`));
   yield* fs.symlink("/Applications", path.join(staging, "Applications"));
 
-  const flags = ["-quiet", "-volname", app.name, "-srcfolder", staging, "-ov", "-format", "UDZO"];
+  const flags = ["-quiet", "-volname", name, "-srcfolder", staging, "-ov", "-format", "UDZO"];
   yield* exec("hdiutil", ["create", ...flags, dmg]);
   yield* Console.log(`Packaged ${dmg}`);
 

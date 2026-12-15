@@ -1,10 +1,13 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { test } from "node:test";
 import { expect } from "expect";
-import { mkdir, readFile, writeFile, mkdtemp, rename, rm } from "node:fs/promises";
+import { NodeServices } from "@effect/platform-node";
+import { Effect } from "effect";
+import { mkdir, readFile, writeFile, mkdtemp, rename, rm, stat, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildApp, watchBuild } from "../src/build.ts";
+import { hostPackage, stageBundle } from "../src/packaging.ts";
 
 async function until(check: () => boolean | Promise<boolean>) {
   for (let i = 0; i < 100; i++) {
@@ -90,4 +93,56 @@ test("an unresolved package fails the build before replacing main.js", async (t)
 
   await expect(buildApp(entry, dir)).rejects.toMatchObject({ _tag: "BuildError" });
   expect(await readFile(join(dir, "main.js"), "utf8")).toBe("previous");
+});
+
+test("prebuilt host paths use npm platform names and the native executable extension", () => {
+  for (const arch of ["arm64", "x64"]) {
+    for (const platform of ["darwin", "linux", "win32"] as const) {
+      const file = platform === "win32" ? "effect-gpui-host.exe" : "effect-gpui-host";
+
+      expect(hostPackage(platform, arch)).toEqual({
+        file,
+        specifier: `@effect-gpui/host-${platform}-${arch}/bin/${file}`,
+      });
+    }
+  }
+});
+
+test("bundles stage the executable and assets where each native host looks for them", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "gpui-bundle-"));
+
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const host = join(dir, "host");
+  const source = join(dir, "app");
+  const out = join(dir, "bundle");
+
+  await mkdir(join(source, "icons"), { recursive: true });
+  await writeFile(host, "binary", { mode: 0o644 });
+  await writeFile(join(source, "main.js"), "entry");
+  await writeFile(join(source, "icons", "mark.svg"), "asset");
+
+  for (const [platform, displayName, folder, executable, resources] of [
+    ["darwin", "A Demo", "A Demo.app", "Contents/MacOS/A Demo", "Contents/Resources/app"],
+    ["linux", "A Demo", "A Demo", "A Demo", "app"],
+    ["win32", "A Demo", "A Demo", "A Demo.exe", "app"],
+    ["win32", "CON", "_CON", "_CON.exe", "app"],
+    ["linux", "app", "app", "effect-gpui-app", "app"],
+    ["linux", "../demo", "..-demo", "..-demo", "app"],
+  ] as const) {
+    const { app } = await Effect.runPromise(
+      stageBundle({ platform, displayName, host, source, out }).pipe(
+        Effect.provide(NodeServices.layer),
+      ),
+    );
+
+    expect(await readdir(out)).toEqual([folder]);
+    expect(app).toBe(join(out, folder));
+    expect(await readFile(join(app, executable), "utf8")).toBe("binary");
+    expect(await readFile(join(app, resources, "main.js"), "utf8")).toBe("entry");
+    expect(await readFile(join(app, resources, "icons", "mark.svg"), "utf8")).toBe("asset");
+
+    if (platform !== "win32" && process.platform !== "win32") {
+      expect((await stat(join(app, executable))).mode & 0o777).toBe(0o755);
+    }
+  }
 });
