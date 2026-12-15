@@ -18,6 +18,8 @@ gpui-kit = { version = "=0.13.0", default-features = false, features = [
   "gpui-fast",
   "component",
   "assets",
+  # gpui-kit always enables Wayland. Also support X11 sessions on Linux.
+  "x11",
 ] }
 rquickjs = { version = "0.15", default-features = false, features = ["std"] }
 async-channel = "2"

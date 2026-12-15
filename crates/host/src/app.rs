@@ -115,7 +115,8 @@ fn start(cx: &mut App, config: Config, dir: PathBuf, source: String, watch: bool
 
     let name = config.name.clone().unwrap_or_else(|| "effect-gpui".into());
     cx.on_action(|_: &Quit, cx| cx.quit());
-    cx.bind_keys([KeyBinding::new("cmd-q", Quit, None)]);
+    let quit = if cfg!(target_os = "macos") { "cmd-q" } else { "ctrl-q" };
+    cx.bind_keys([KeyBinding::new(quit, Quit, None)]);
     cx.set_menus([Menu::new(name.clone()).items([MenuItem::action(format!("Quit {name}"), Quit)])]);
 
     let (ui, inbox) = async_channel::unbounded::<UiMessage>();
@@ -134,8 +135,11 @@ fn start(cx: &mut App, config: Config, dir: PathBuf, source: String, watch: bool
     set_push(js.sender());
     DESKTOP.with(|desktop| desktop.services.replace(Some(services.clone())));
 
-    let options = window_options(&config, cx);
+    let mut options = window_options(&config, cx);
+    // Wayland needs an app ID to request activation when showing a window.
+    options.app_id = config.id.clone().or(Some(name));
     let hide_on_blur = config.window.hide_on_blur;
+    #[cfg(target_os = "macos")]
     let panel = config.window.kind == WindowKind::Panel;
     let events = js.sender();
     let registry = Rc::new(registry);
@@ -144,6 +148,7 @@ fn start(cx: &mut App, config: Config, dir: PathBuf, source: String, watch: bool
     let opened = cx.open_window(options, {
         let view = view.clone();
         move |window, cx| {
+            #[cfg(target_os = "macos")]
             if panel {
                 window.set_native_titlebar_visibility(false);
             }
@@ -202,6 +207,11 @@ fn start(cx: &mut App, config: Config, dir: PathBuf, source: String, watch: bool
             }
         };
         DESKTOP.with(|desktop| desktop.window.set(Some(handle)));
+        // GPUI's Linux backends map the window even when show is false.
+        #[cfg(target_os = "linux")]
+        if !visible {
+            cx.update(hide);
+        }
         let Some(view) = view.borrow().clone() else { return };
 
         while let Ok(message) = inbox.recv().await {
@@ -241,7 +251,13 @@ fn window_options(config: &Config, cx: &App) -> WindowOptions {
 
     match window.kind {
         WindowKind::Normal => {
-            let chrome = gpui_kit::component::TitleBar::window_options();
+            // The app draws a draggable title area on macOS, where native traffic
+            // lights remain visible. Elsewhere keep the system window controls.
+            let chrome = if cfg!(target_os = "macos") {
+                gpui_kit::component::TitleBar::window_options()
+            } else {
+                WindowOptions::default()
+            };
             WindowOptions {
                 titlebar: chrome.titlebar.map(|titlebar| TitlebarOptions {
                     title: config.name.clone().map(SharedString::from),
@@ -405,9 +421,13 @@ fn show(cx: &mut App) {
 
 fn hide(cx: &mut App) {
     let changed = set_visible(false);
-    // Hiding the application rather than one window returns focus to whatever
-    // was in front before, which is what a launcher wants.
-    cx.hide();
+    if cfg!(target_os = "macos") {
+        // Hiding the application returns focus to the previous app.
+        cx.hide();
+    } else {
+        // GPUI's application-level hide is a no-op on Windows and Linux.
+        with_window(cx, |window| window.minimize_window());
+    }
     if changed {
         push(json!({ "type": "window", "visible": false }));
     }
@@ -417,6 +437,13 @@ fn hide(cx: &mut App) {
 fn on_activation(active: bool, hide_on_blur: bool, cx: &mut App) {
     let visible = is_visible();
     debug(|| format!("activation active={active} visible={visible}"));
+    // A window minimized by hide() can be restored via the taskbar.
+    if !cfg!(target_os = "macos") && active && !visible {
+        if window().is_some() && set_visible(true) {
+            push(json!({ "type": "window", "visible": true }));
+        }
+        return;
+    }
     // Activated while it should be hidden: the platform's launch activation.
     // Losing the keyboard with `hideOnBlur`: a launcher dismissed by a click
     // elsewhere.

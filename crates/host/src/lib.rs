@@ -97,11 +97,17 @@ impl Host {
     }
 }
 
-/// The application a `.app` bundle carries in `Contents/Resources/app`.
+/// macOS puts resources in Contents/Resources. Portable bundles keep them beside the binary.
 fn packaged() -> Option<PathBuf> {
     let executable = std::env::current_exe().ok()?;
     let beside = executable.parent()?;
-    [beside.join("../Resources/app"), beside.join("app")]
-        .into_iter()
-        .find(|candidate| candidate.join("main.js").is_file())
+    #[cfg(target_os = "macos")]
+    {
+        let resources = beside.join("../Resources/app");
+        if resources.join("main.js").is_file() {
+            return Some(resources);
+        }
+    }
+    let app = beside.join("app");
+    app.join("main.js").is_file().then_some(app)
 }
