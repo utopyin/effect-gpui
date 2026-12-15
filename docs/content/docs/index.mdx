@@ -10,7 +10,7 @@ components, keyed updates and atom subscriptions. The host turns each committed
 update into native GPUI elements.
 
 <Callout type="warn">
-  Effect UI is experimental. effect-gpui is tested with Effect 4.2.1 and Bun 1.4.4. The `effect`
+  Effect UI is experimental. effect-gpui is tested with Effect 4.2.1 and Node.js 24. The `effect`
   peer dependency stays within the 4.2 series. effect-gpui-host runs on macOS only for now.
 </Callout>
 
@@ -18,7 +18,7 @@ update into native GPUI elements.
 
 1. You define components with `Gpui.component`. Each one has a model, a message
    schema, an `update` function and a `view`.
-2. `effect-gpui/build` bundles the entry with Bun into one `main.js`.
+2. `effect-gpui/build` bundles the entry with Rolldown into one `main.js`.
 3. effect-gpui-host evaluates that bundle in QuickJS on a thread of its own.
    `app()` from `effect-gpui/app` mounts the root component there.
 4. At the end of each Effect UI flush, `GpuiHost` sends the records of the
@@ -29,13 +29,13 @@ update into native GPUI elements.
 
 ## Package entry points
 
-| Import                | Contents                                                          |
-| --------------------- | ----------------------------------------------------------------- |
-| `effect-gpui`         | `Gpui` (components, tags, event types) and `GpuiHost`             |
-| `effect-gpui/app`     | `app()`, which registers the window's root component              |
-| `effect-gpui/desktop` | Window visibility, global shortcuts and window operations         |
-| `effect-gpui/build`   | `defineApp`, Effect build tasks and Promise helpers, run with Bun |
-| `effect-gpui/cli`     | An Effect CLI with `build`, `dev`, `start`, `check` and `bundle`  |
+| Import                | Contents                                                            |
+| --------------------- | ------------------------------------------------------------------- |
+| `effect-gpui`         | `Gpui` (components, tags, event types) and `GpuiHost`               |
+| `effect-gpui/app`     | `app()`, which registers the window's root component                |
+| `effect-gpui/desktop` | Window visibility, global shortcuts and window operations           |
+| `effect-gpui/build`   | `defineApp`, Effect build tasks and Promise helpers, run on Node.js |
+| `effect-gpui/cli`     | An Effect CLI with `build`, `dev`, `start`, `check` and `bundle`    |
 
 <Cards>
   <Card title="Getting started" href="/docs/getting-started" />

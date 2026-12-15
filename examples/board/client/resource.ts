@@ -5,7 +5,7 @@ import { Effect } from "effect";
 export const Client = Effect.fn(function* (server: { url: Output<string | undefined> }) {
   if (yield* ALCHEMY_DEV) {
     return yield* Command.Dev("Desktop", {
-      cwd: import.meta.dir,
+      cwd: import.meta.dirname,
       command: "bun run dev",
       env: { API_URL: server.url },
     });

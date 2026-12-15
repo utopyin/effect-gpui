@@ -1,10 +1,15 @@
-import { BunRuntime, BunServices } from "@effect/platform-bun";
+import { stat } from "node:fs/promises";
+import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { Effect } from "effect";
 import { defineApp } from "effect-gpui/build";
 import * as Cli from "effect-gpui/cli";
 
 // Re-import changed asset modules in the long-running watch process.
-const load = <M>(path: string): Promise<M> => import(`${path}?v=${Bun.file(path).lastModified}`);
+const load = async <M>(path: string): Promise<M> => {
+  const url = new URL(path, import.meta.url);
+  url.searchParams.set("v", String((await stat(url)).mtimeMs));
+  return import(url.href);
+};
 
 const app = defineApp({
   name: "Orbit",
@@ -26,4 +31,4 @@ const app = defineApp({
   },
 });
 
-Cli.run(app, { version: "0.1.0" }).pipe(Effect.provide(BunServices.layer), BunRuntime.runMain);
+Cli.run(app, { version: "0.1.0" }).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain);

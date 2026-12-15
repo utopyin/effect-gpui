@@ -1,6 +1,7 @@
+import { createServer } from "node:http";
 import { Database } from "@board/database";
 import { tasks } from "@board/database/schema";
-import { BunHttpServer, BunRuntime } from "@effect/platform-bun";
+import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
 import { asc, eq, inArray, or, sql as query } from "drizzle-orm";
 import { Effect, Layer } from "effect";
 import { HttpRouter } from "effect/http";
@@ -103,7 +104,7 @@ const routes = RpcServer.layerHttp({ group: BoardRpc, path: rpcPath, protocol: "
 );
 
 HttpRouter.serve(routes).pipe(
-  Layer.provide(BunHttpServer.layer({ hostname: host, port })),
+  Layer.provide(NodeHttpServer.layer(createServer, { host, port })),
   Layer.launch,
-  BunRuntime.runMain,
+  NodeRuntime.runMain,
 );

@@ -13,11 +13,15 @@ export class Node {
   /** The latest input revision a native control reported. */
   rev: number | undefined;
 
-  constructor(
-    readonly tag: string,
-    readonly id: number,
-    public text?: string,
-  ) {}
+  readonly tag: string;
+  readonly id: number;
+  text?: string;
+
+  constructor(tag: string, id: number, text?: string) {
+    this.tag = tag;
+    this.id = id;
+    this.text = text;
+  }
 }
 
 type Json =

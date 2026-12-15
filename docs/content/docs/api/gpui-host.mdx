@@ -62,7 +62,7 @@ const { host } = Effect.runSync(
 
 const button = mirror.find((record) => record.props.id === "counter")!;
 host.dispatch({ node: button.id, name: "click", payload: { click_count: 1 } });
-await Bun.sleep(0); // let Effect UI flush
+await new Promise((resolve) => setTimeout(resolve, 0)); // let Effect UI flush
 
 mirror.text(); // "1"
 await Effect.runPromise(Scope.close(scope, Exit.void));

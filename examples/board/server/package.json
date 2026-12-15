@@ -6,11 +6,11 @@
     "./resource": "./resource.ts"
   },
   "scripts": {
-    "dev": "bun main.ts"
+    "dev": "node main.ts"
   },
   "dependencies": {
     "@board/database": "workspace:*",
-    "@effect/platform-bun": "4.2.1",
+    "@effect/platform-node": "4.2.1",
     "drizzle-orm": "1.0.0-rc.5",
     "effect": "4.2.1"
   },

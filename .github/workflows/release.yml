@@ -40,7 +40,7 @@ jobs:
 
       - run: bun run check
       - run: bun run test:lint
-      - run: bun test
+      - run: bun run test
 
       # With pending changesets, open or update the release pull request.
       # Once it's merged, publish the new version to npm and tag a GitHub release.

@@ -1,4 +1,6 @@
-import { expect, test } from "bun:test";
+import { setTimeout as sleep } from "node:timers/promises";
+import { test } from "node:test";
+import { expect } from "expect";
 import { Effect, Exit, Scope } from "effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { Input, EditorMessage, session } from "../client/editor.ts";
@@ -64,12 +66,12 @@ test("typing shortcuts cannot change the underlying board while editing", async 
   expect(root.model()?.list).toBe(false);
   expect(root.model()?.help).toBe(false);
   expect(root.model()?.selected).toBeNull();
-  await Bun.sleep(0);
+  await sleep(0);
   click(view.container, "Change label");
-  await Bun.sleep(0);
+  await sleep(0);
   expect(button(view.container, "Bug")).toBeDefined();
   key("escape");
-  await Bun.sleep(0);
+  await sleep(0);
   expect(find(view.container, (n) => n.attrs.get("accessibility_label") === "Bug")).toBeUndefined();
   expect(view.registry.get(session).draft?.title).toBe("Draft");
   key("escape");
@@ -120,22 +122,22 @@ test("card gestures distinguish clicks, cancellations and priority-sorted drops"
   const pressed = () => !!container.children[0]?.events?.handlers.mouse_move;
 
   press(container, 1);
-  await Bun.sleep(0);
+  await sleep(0);
   pointer(container, "mouse_move", "Active", null, { x: 102, y: 121 });
-  await Bun.sleep(0);
+  await sleep(0);
   expect(pressed()).toBe(true);
   expect(preview()).toBeUndefined();
   click(container, "Edit ENG-1");
   expect(view.registry.get(session).draft?.title).toBe("First");
-  await Bun.sleep(0);
+  await sleep(0);
   expect(pressed()).toBe(false);
   expect(preview()).toBeUndefined();
   key("escape");
-  await Bun.sleep(0);
+  await sleep(0);
   press(container, 1);
-  await Bun.sleep(0);
+  await sleep(0);
   pointer(container, "mouse_move", "Active", null);
-  await Bun.sleep(0);
+  await sleep(0);
   expect(preview()?.props.style).toMatchObject({ left: 385, top: 114, w: 250 });
 
   expect(button(container, "New issue in Active").parent?.parent?.props.style).toMatchObject({
@@ -145,20 +147,20 @@ test("card gestures distinguish clicks, cancellations and priority-sorted drops"
   key("escape");
   pointer(container, "mouse_up", "Active", null);
   expect(view.registry.get(saving)).toBe(false);
-  await Bun.sleep(0);
+  await sleep(0);
   expect(pressed()).toBe(false);
   expect(preview()).toBeUndefined();
 
   key("p");
-  await Bun.sleep(0);
+  await sleep(0);
   press(container, 1);
   pointer(container, "mouse_up", "Backlog", null);
   expect(view.registry.get(saving)).toBe(false);
-  await Bun.sleep(0);
+  await sleep(0);
   expect(pressed()).toBe(false);
   expect(preview()).toBeUndefined();
   key("v");
-  await Bun.sleep(0);
+  await sleep(0);
   expect(button(container, "Edit ENG-1").events?.handlers.mouse_down).toBeUndefined();
 });
 
@@ -168,7 +170,7 @@ test("picker focus preserves native text and canceling deletion restores the dra
   key("j");
   key("enter");
   view.registry.set(Input.atom, EditorMessage.Draft({ title: "Work in progress" }));
-  await Bun.sleep(0);
+  await sleep(0);
   click(view.container, "Active");
   click(view.container, "Change priority");
   key("escape");
@@ -198,18 +200,18 @@ test("sidebar and toolbar share navigation and keep the favorite across remounts
 
   click(container, "List");
   expect(root.model()?.list).toBe(true);
-  await Bun.sleep(0);
+  await sleep(0);
   click(container, "Filter by Bug");
   expect(root.model()?.filter).toBe("Bug");
   click(container, "Remove from favorites");
-  await Bun.sleep(0);
+  await sleep(0);
   expect(find(container, (n) => n.text === "Favorites")).toBeUndefined();
   key("[");
-  await Bun.sleep(0);
+  await sleep(0);
   key("[");
-  await Bun.sleep(0);
+  await sleep(0);
   expect(find(container, (n) => n.text === "Favorites")).toBeUndefined();
   click(container, "Add to favorites");
-  await Bun.sleep(0);
+  await sleep(0);
   expect(find(container, (n) => n.text === "Favorites")).toBeDefined();
 });

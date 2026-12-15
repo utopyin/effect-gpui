@@ -3,9 +3,9 @@ title: Contributing
 description: Develop, check and release effect-gpui.
 ---
 
-Run `bun install` to install the tools and patch the workspace TypeScript
+Use Node.js 24 or later and Bun 1.4.4. Run `bun install` to install the tools and patch the workspace TypeScript
 compiler with `effect-tsgo`. Use `.ts` extensions for relative imports in
-source. Bun loads the source directly, and TypeScript rewrites the extensions to
+source. Node loads workspace source with the `effect-gpui-source` condition, and TypeScript rewrites the extensions to
 `.js` when emitting ESM into `dist/lib`.
 
 ## The host
@@ -33,7 +33,7 @@ license in `LICENSE-effect-rune`.
 ```sh
 bun run check          # Oxlint, Oxfmt and TypeScript with Effect diagnostics
 bun run test:lint      # custom lint rule tests
-bun test
+bun run test
 bun run build
 bun run example:check
 bun run board:check
@@ -59,8 +59,8 @@ bun run docs:build
 `alchemy.run.ts` at the repository root, and its state lives in Alchemy's
 Cloudflare state store.
 
-The `Deploy docs` workflow runs `bun run docs:deploy` when a GitHub release is
-published, and it can also be started by hand. It reads `CLOUDFLARE_API_TOKEN`
+The `Deploy docs` workflow runs `bun run docs:deploy` on pushes to main that change
+the site or its dependencies, and it can also be started by hand. It reads `CLOUDFLARE_API_TOKEN`
 and `CLOUDFLARE_ACCOUNT_ID` from the repository's `prod` environment.
 `stacks/github.ts` creates that environment, a Cloudflare token scoped to the
 docs stack, and both secrets. Run `bun run deploy:github` once, and again to
@@ -80,9 +80,3 @@ After merge, the Apple Silicon runner builds the library and the locked Rust
 host, checks the counter headlessly and publishes the host before the library.
 Both npm packages need a trusted publisher for `utopyin/effect-gpui`,
 workflow `release.yml`, environment `npm`.
-
-To bootstrap the host package, an npm maintainer with access to the
-`@effect-gpui` scope can run `bun run host:package` on Apple Silicon,
-then `npm publish --access public` from `packages/host-darwin-arm64`
-at the version in the release PR. Configure trusted publishing for future
-releases before merging. Changesets skips versions already on npm.

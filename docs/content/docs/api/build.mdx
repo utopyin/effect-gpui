@@ -1,18 +1,18 @@
 ---
 title: effect-gpui/build
-description: Bundle, run, check and package apps for effect-gpui-host with Bun.
+description: Bundle, run, check and package apps for effect-gpui-host with Node.js and Rolldown.
 ---
 
 ```ts
 import { build, bundle, check, defineApp, dev, start } from "effect-gpui/build";
 ```
 
-These functions use Bun APIs and must run under Bun. The module has three
+These functions use Node.js APIs and Rolldown. The module has three
 layers:
 
 - **App tasks**: `defineApp`, `build`, `dev`, `start`, `check` and `bundle`.
   They return Effects that need `FileSystem`, `Path` and `ChildProcessSpawner`.
-  Provide them with a platform layer such as `BunServices.layer`.
+  Provide them with a platform layer such as `NodeServices.layer`.
 - **Compiling one entry**: `compile` and `watchCompile`. They need no services.
 - **Promise helpers**: `buildApp`, `watchBuild` and `watchApp`, for scripts that
   don't use Effect.
@@ -189,15 +189,15 @@ function compile<E, R>(
 ```
 
 Bundles `entry` into `outdir/main.js` as a single browser-targeted ES module
-for effect-gpui-host.
+for effect-gpui-host. The result contains Rolldown’s `output` array and the
+list of watched files in `inputs`.
 
-- Without `hot`, it empties `outdir` first, so nothing stale reaches a bundle.
 - The `production` export condition is enabled.
 - `hot: true` turns on [hot reload](/docs/guides/hot-reload) state restoration
   in the bundle.
 - `prepare` runs after bundling, before the output is published. Use it to
   write files the host needs next to `main.js`.
-- With `hot: true`, each output is written to a temporary file and renamed, so
+- Each output is written to a temporary file and renamed, so
   the host never loads a partial bundle.
 
 ## watchCompile
@@ -210,8 +210,8 @@ function watchCompile<E, R>(
 ): Effect<void, BuildError | E, R | Scope>;
 ```
 
-Compiles with `hot: true`, then watches every local input from the bundle's
-metafile, including workspace packages and atomic editor saves. Files under
+Compiles with `hot: true`, then watches local files in Rolldown’s import
+graph, including workspace packages and atomic editor saves. Files under
 `node_modules` aren't watched. Rebuilds are debounced and run one at a time. A
 failed rebuild logs its cause to stderr and keeps the last bundle. Watching
 stops when the scope closes.

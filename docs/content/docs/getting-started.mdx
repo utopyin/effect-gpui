@@ -7,11 +7,11 @@ description: Install effect-gpui, write a counter and run it in effect-gpui-host
 
 ```npm
 npm i effect-gpui effect@~4.2.1
-npm i -D @effect/platform-bun
+npm i -D @effect/platform-node@~4.2.1
 ```
 
-effect-gpui bundles apps with Bun, so the build scripts below need
-[Bun](https://bun.sh) 1.4 or later.
+Use [Node.js](https://nodejs.org/) 24 or later to run the TypeScript build script.
+Rolldown comes with effect-gpui and bundles the app for QuickJS.
 
 ## The host
 
@@ -86,22 +86,22 @@ Describe the app with `defineApp`, then run the ready-made CLI. It needs the
 standard Effect platform services, so provide the layer for your runtime:
 
 ```ts title="build.ts"
-import { BunRuntime, BunServices } from "@effect/platform-bun";
+import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { Effect } from "effect";
 import { defineApp } from "effect-gpui/build";
 import * as Cli from "effect-gpui/cli";
 
 const app = defineApp({ name: "Counter", entry: "main.ts" });
 
-Cli.run(app).pipe(Effect.provide(BunServices.layer), BunRuntime.runMain);
+Cli.run(app).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain);
 ```
 
 ```sh
-bun build.ts build         # one-shot bundle in dist/app
-bun build.ts start         # build, then open the app
-bun build.ts dev           # opens a window and reloads on save
-bun build.ts bundle        # Counter.app and Counter.dmg
-bun build.ts --help        # every subcommand and flag
+node build.ts build         # one-shot bundle in dist/app
+node build.ts start         # build, then open the app
+node build.ts dev           # opens a window and reloads on save
+node build.ts bundle        # Counter.app and Counter.dmg
+node build.ts --help        # every subcommand and flag
 ```
 
 The build emits one ES module, `main.js`, and an `effect-gpui.json` with the
@@ -113,7 +113,7 @@ app's name and window settings. The host reads both.
 the app throws or renders nothing, which makes it handy in CI:
 
 ```sh
-bun build.ts check --print-tree
+node build.ts check --print-tree
 ```
 
 `--print-tree` prints the rendered node tree. `check` also builds and checks

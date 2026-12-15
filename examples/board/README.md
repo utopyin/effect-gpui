@@ -98,7 +98,7 @@ the app before you share it. The packaged app still talks to the API at
 `127.0.0.1:4615`, so start the stack first.
 
 The app is described once in [client/build.ts](client/build.ts). Run
-`bun build.ts --help` in `client/` for the other tasks.
+`node build.ts --help` in `client/` for the other tasks.
 
 ## Test without opening the desktop app
 
@@ -111,7 +111,7 @@ To try native input by hand, run the fixture in a window:
 
 ```sh
 cd examples/board/client
-bun build.ts build --target fixture
+node build.ts build --target fixture
 ../../../crates/host/target/release/effect-gpui-host run ../dist/fixture
 ```
 
@@ -156,7 +156,7 @@ clicks and drops.
   keeps optimistic changes visible until that refresh settles.
 - [The RPC contract](rpc.ts) validates payloads on both sides. The client
   posts to `http://127.0.0.1:4615/rpc` with the host's `fetch`.
-- [The server](server/main.ts) runs Effect RPC with Bun HTTP. The
+- [The server](server/main.ts) runs Effect RPC with Node HTTP. The
   [database layer](database/database.ts) provides Drizzle and Effect's `SqlClient`
   from the same `@effect/sql-pg` pool. Moving a card locks the affected rows and
   updates their order in one transaction. The stack's fixed development credentials

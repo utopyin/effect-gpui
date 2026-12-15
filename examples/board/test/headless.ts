@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { Effect, Exit, Scope } from "effect";
 import { AtomRegistry } from "effect/reactivity";
 import assert from "node:assert/strict";
@@ -12,7 +13,7 @@ async function until(description: string, ready: () => boolean) {
 
   while (!ready()) {
     if (Date.now() > deadline) throw new Error(`Timed out waiting for ${description}`);
-    await Bun.sleep(10);
+    await sleep(10);
   }
 }
 
@@ -57,7 +58,7 @@ function inColumn(name: string, stage: string) {
 
 async function key(key: string) {
   root.send(Message.Key({ key }));
-  await Bun.sleep(0);
+  await sleep(0);
 }
 
 try {
@@ -67,7 +68,7 @@ try {
   const draft = async (value: string) => {
     input = value;
     registry.set(Input.atom, EditorMessage.Draft({ title: value }));
-    await Bun.sleep(0);
+    await sleep(0);
   };
 
   await key("?");
@@ -86,10 +87,10 @@ try {
   await until("edit", () => input === title);
   await draft(renamed);
   click(container, "Change priority");
-  await Bun.sleep(0);
+  await sleep(0);
   click(container, "High");
   click(container, "Change label");
-  await Bun.sleep(0);
+  await sleep(0);
   click(container, "Improvement");
   click(container, "Save changes");
   await until("rename", () => !input && !!card(renamed));
@@ -101,7 +102,7 @@ try {
 
   const drop = async (beforeId: number | null) => {
     press(container, id);
-    await Bun.sleep(0);
+    await sleep(0);
     pointer(container, "mouse_move", "Done", beforeId);
     pointer(container, "mouse_up", "Done", beforeId);
     await until("drop", () => !registry.get(saving));

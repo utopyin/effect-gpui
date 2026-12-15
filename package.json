@@ -34,27 +34,27 @@
   "exports": {
     ".": {
       "types": "./dist/lib/index.d.ts",
-      "bun": "./src/index.ts",
+      "effect-gpui-source": "./src/index.ts",
       "default": "./dist/lib/index.js"
     },
     "./app": {
       "types": "./dist/lib/app.d.ts",
-      "bun": "./src/app.ts",
+      "effect-gpui-source": "./src/app.ts",
       "default": "./dist/lib/app.js"
     },
     "./build": {
       "types": "./dist/lib/build.d.ts",
-      "bun": "./src/build.ts",
+      "effect-gpui-source": "./src/build.ts",
       "default": "./dist/lib/build.js"
     },
     "./desktop": {
       "types": "./dist/lib/desktop.d.ts",
-      "bun": "./src/desktop.ts",
+      "effect-gpui-source": "./src/desktop.ts",
       "default": "./dist/lib/desktop.js"
     },
     "./cli": {
       "types": "./dist/lib/cli.d.ts",
-      "bun": "./src/cli.ts",
+      "effect-gpui-source": "./src/cli.ts",
       "default": "./dist/lib/cli.js"
     }
   },
@@ -64,16 +64,16 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "bun run check:types",
-    "test": "bun test",
+    "test": "node --conditions=effect-gpui-source --test test/*.test.ts examples/board/test/*.test.ts",
     "example:check": "bun run --cwd examples/counter check",
     "host": "cd crates/host && cargo +1.100.1 build --release",
-    "host:package": "bun scripts/host-package.ts",
+    "host:package": "node scripts/host-package.ts",
     "launcher": "bun run --cwd examples/launcher dev",
     "example": "bun run --cwd examples/counter dev",
     "changeset": "changeset",
     "version-packages": "changeset version && bun install --lockfile-only",
     "publish-packages": "bun run build && bun run host:package && bun run example:check && changeset publish",
-    "release": "bun run check && bun run test:lint && bun test && bun run publish-packages",
+    "release": "bun run check && bun run test:lint && bun run test && bun run publish-packages",
     "board": "bun run --cwd examples/board dev",
     "board:headless": "bun run --cwd examples/board dev --include Api",
     "board:test": "bun run --cwd examples/board test:headless",
@@ -89,6 +89,9 @@
     "check:types": "effect-tsgo tsrs --build",
     "test:lint": "node --test --test-reporter=dot scripts/lint/tests/rules.ts"
   },
+  "dependencies": {
+    "rolldown": "1.5.0"
+  },
   "devDependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.88",
     "@alchemy.run/github": "2.0.0-beta.88",
@@ -96,9 +99,10 @@
     "@effect/platform-node": "4.2.1",
     "@effect/tsgo": "0.73.7",
     "@stylistic/eslint-plugin": "^5.10.0",
-    "@types/bun": "^1.4.5",
+    "@types/node": "^24.0.0",
     "alchemy": "2.0.0-beta.88",
     "effect": "4.2.1",
+    "expect": "^30.2.0",
     "oxfmt": "^0.74.0",
     "oxlint": "1.89.0",
     "typescript": "7.0.2"

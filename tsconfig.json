@@ -2,7 +2,7 @@
   "$schema": "./node_modules/@effect/tsgo/schema.json",
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "types": ["bun"],
+    "types": ["node"],
     "rewriteRelativeImportExtensions": true,
     "paths": {
       "effect-gpui": ["./src/index.ts"],

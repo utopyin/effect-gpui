@@ -1,4 +1,6 @@
-import { expect, test } from "bun:test";
+import { setTimeout as sleep } from "node:timers/promises";
+import { test } from "node:test";
+import { expect } from "expect";
 import { Effect, Exit, Schema, Scope } from "effect";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { type Component, UiAtom } from "effect/ui";
@@ -93,7 +95,7 @@ test("native clicks dispatch through Effect UI, write the atom and commit only w
   const button = find(byId("counter"));
 
   fire(button, "click", { click_count: 2 });
-  await Bun.sleep(0);
+  await sleep(0);
 
   expect(registry.get(value)).toBe(2);
   expect(commits).toHaveLength(2);
@@ -141,14 +143,14 @@ test("independent mounts isolate atoms unless given the same registry", async ()
   const c = mountMirrored(Counter);
 
   a.root.send(3);
-  await Bun.sleep(0);
+  await sleep(0);
   expect(b.mirror.text()).toBe("3");
   expect(c.mirror.text()).toBe("0");
   await a.close();
   const before = a.commits.length;
 
   registry.set(value, 9);
-  await Bun.sleep(0);
+  await sleep(0);
   expect(a.commits).toHaveLength(before);
   expect(b.mirror.text()).toBe("9");
   await b.close();
@@ -173,7 +175,7 @@ test("keyed moves keep node ids, reorder children and drop removed nodes", async
   const [a, b, c] = row.children;
 
   root.send(true);
-  await Bun.sleep(0);
+  await sleep(0);
 
   const moved = mirror.nodes.get(row.id)!;
 
@@ -221,7 +223,7 @@ test("patches replace props and styles, and stop sending removed ones", async ()
   });
 
   fire(first, "click");
-  await Bun.sleep(0);
+  await sleep(0);
   const next = find(byId("button"));
 
   expect(mirror.text(next.id)).toBe("1");
@@ -250,7 +252,7 @@ test("events for detached nodes are ignored", async () => {
 
   expect(custom.tag).toBe("custom");
   root.send(false);
-  await Bun.sleep(0);
+  await sleep(0);
   expect(mirror.nodes.has(custom.id)).toBe(false);
   fire(custom, "click");
   expect(root.model()).toBe(false);
@@ -287,7 +289,7 @@ test("controlled inputs carry the revision they answer and focus requests", asyn
   expect(input.props).toMatchObject({ value: "", placeholder: "Title", focused: false });
 
   fire(input, "change", "abcdefg", 1);
-  await Bun.sleep(0);
+  await sleep(0);
 
   const answered = find(byId("title"));
 
@@ -319,7 +321,7 @@ test("an input edit the Model rejects goes back to the Model's value", async () 
   const before = commits.length;
 
   fire(input, "change", "abcd", 1);
-  await Bun.sleep(1);
+  await sleep(1);
 
   const echoed = find(byId("capped"));
 

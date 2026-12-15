@@ -1,8 +1,17 @@
-import { existsSync, watch as watchPath, type FSWatcher } from "node:fs";
-import { rename } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import {
+  accessSync,
+  constants,
+  existsSync,
+  statSync,
+  watch as watchPath,
+  type FSWatcher,
+} from "node:fs";
+import { mkdir, rename, writeFile } from "node:fs/promises";
+import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { BuildOutput } from "bun";
+import { rolldown, type RolldownOutput } from "rolldown";
 import {
   Console,
   Effect,
@@ -36,41 +45,53 @@ export interface CompileOptions<E = never, R = never> {
   readonly prepare?: Effect.Effect<void, E, R>;
 }
 
+export interface BuildOutput extends RolldownOutput {
+  readonly inputs: readonly string[];
+}
+
 /** Bundle a TypeScript entry into `outdir/main.js`, one module for effect-gpui-host. */
 export const compile = Effect.fn("compile")(function* <E = never, R = never>(
   entry: string,
   outdir: string,
   options: CompileOptions<E, R> = {},
 ): Effect.fn.Return<BuildOutput, BuildError | E, R> {
-  const hot = options.hot === true;
+  const result = yield* attempt(`Failed to bundle ${entry}`, async () => {
+    const bundle = await rolldown({
+      input: resolve(entry),
+      platform: "browser",
+      resolve: { conditionNames: ["effect-gpui-source", "production"] },
+      transform: { define: { __EFFECT_GPUI_HOT__: String(options.hot === true) } },
+      onLog(level, log, handler) {
+        if (log.code === "UNRESOLVED_IMPORT") throw new Error(log.message);
+        handler(level, log);
+      },
+    });
 
-  const result = yield* attempt(`Failed to bundle ${entry}`, () =>
-    Bun.build({
-      entrypoints: [entry],
-      target: "browser",
-      format: "esm",
-      conditions: ["production"],
-      define: { __EFFECT_GPUI_HOT__: String(hot) },
-      outdir: hot ? undefined : outdir,
-      metafile: hot,
-      naming: "main.js",
-    }),
-  );
+    try {
+      const { output } = await bundle.generate({
+        format: "esm",
+        entryFileNames: "main.js",
+        codeSplitting: false,
+      });
+
+      return { output, inputs: await bundle.watchFiles };
+    } finally {
+      await bundle.close();
+    }
+  });
 
   if (options.prepare) yield* options.prepare;
 
-  if (!hot) return result;
+  // Publish main.js last. The host can reload as soon as the rename completes.
+  yield* attempt(`Failed to write ${outdir}`, async () => {
+    for (const file of result.output.slice().reverse()) {
+      const dest = join(outdir, file.fileName);
 
-  for (const output of result.outputs) {
-    // The host reloads on every change. Publish each file only once it's complete.
-    const dest = join(outdir, output.path);
-    const temp = dest + ".tmp";
-
-    yield* attempt(`Failed to write ${dest}`, async () => {
-      await Bun.write(temp, output);
-      await rename(temp, dest);
-    });
-  }
+      await mkdir(dirname(dest), { recursive: true });
+      await writeFile(dest + ".tmp", file.type === "chunk" ? file.code : file.source);
+      await rename(dest + ".tmp", dest);
+    }
+  });
 
   return result;
 });
@@ -99,9 +120,9 @@ export const watchCompile = Effect.fn("watchCompile")(function* <E = never, R = 
     const result = yield* compile(entry, outdir, { ...options, hot: true });
 
     inputs = new Set(
-      Object.keys(result.metafile?.inputs ?? {})
-        .filter((name) => !name.split(/[/\\]/).includes("node_modules"))
-        .map((name) => resolve(name)),
+      result.inputs.filter(
+        (name) => isAbsolute(name) && !name.split(/[/\\]/).includes("node_modules"),
+      ),
     );
 
     const directories = new Set(Array.from(inputs, dirname));
@@ -280,7 +301,18 @@ export const hostBinary = (app?: AppConfig): string => {
     if (existsSync(local)) return local;
   }
 
-  return Bun.which("effect-gpui-host") ?? "effect-gpui-host";
+  for (const dir of process.env.PATH?.split(delimiter) ?? []) {
+    const candidate = resolve(dir, "effect-gpui-host");
+
+    try {
+      accessSync(candidate, constants.X_OK);
+      if (statSync(candidate).isFile()) return candidate;
+    } catch {
+      // Keep looking if this PATH entry is missing or inaccessible.
+    }
+  }
+
+  return "effect-gpui-host";
 };
 
 /** Run a command with inherited stdio and fail unless it exits with 0. */
@@ -515,7 +547,7 @@ export async function watchApp(
   const close = await watchBuild(entry, outdir, options);
 
   try {
-    const child = Bun.spawn([hostBinary(), "run", resolve(outdir), "--watch"], {
+    const child = spawn(hostBinary(), ["run", resolve(outdir), "--watch"], {
       stdio: ["inherit", "inherit", "inherit"],
     });
 
@@ -525,7 +557,8 @@ export async function watchApp(
     process.once("SIGTERM", stop);
 
     try {
-      process.exitCode = await child.exited;
+      await once(child, "close");
+      process.exitCode = child.exitCode ?? 1;
     } finally {
       process.off("SIGINT", stop);
       process.off("SIGTERM", stop);

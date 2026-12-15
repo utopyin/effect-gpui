@@ -5,7 +5,7 @@ import * as Build from "./build.ts";
 /**
  * An Effect CLI command for an app with `build`, `dev`, `start`, `check` and
  * `bundle` subcommands. Provide a platform layer to run it, for example
- * `BunServices.layer` from `@effect/platform-bun`.
+ * `NodeServices.layer` from `@effect/platform-node`.
  */
 export const command = (app: Build.AppConfig) => {
   const targets = ["app", ...Object.keys(app.fixtures ?? {})];

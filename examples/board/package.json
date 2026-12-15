@@ -10,7 +10,7 @@
     "dev": "ALCHEMY_TELEMETRY_DISABLED=1 alchemy dev --stage local --no-input",
     "destroy": "ALCHEMY_TELEMETRY_DISABLED=1 alchemy destroy --stage local",
     "generate": "bun run --cwd database generate",
-    "test:headless": "bun test/headless.ts"
+    "test:headless": "node --conditions=effect-gpui-source test/headless.ts"
   },
   "dependencies": {
     "effect": "4.2.1",

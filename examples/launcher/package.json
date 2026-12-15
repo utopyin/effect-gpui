@@ -3,16 +3,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "bun build.ts build",
-    "check": "bun build.ts check --print-tree",
-    "dev": "bun build.ts dev",
-    "start": "bun build.ts start"
+    "build": "node --conditions=effect-gpui-source build.ts build",
+    "check": "node --conditions=effect-gpui-source build.ts check --print-tree",
+    "dev": "node --conditions=effect-gpui-source build.ts dev",
+    "start": "node --conditions=effect-gpui-source build.ts start"
   },
   "dependencies": {
     "effect": "4.2.1",
     "effect-gpui": "workspace:*"
   },
   "devDependencies": {
-    "@effect/platform-bun": "4.2.1"
+    "@effect/platform-node": "4.2.1"
   }
 }

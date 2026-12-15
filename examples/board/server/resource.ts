@@ -6,7 +6,7 @@ import { port } from "../settings.ts";
 export const Server = Effect.fn(function* (database: { url: Output<string> }) {
   if (yield* ALCHEMY_DEV) {
     return yield* Command.Dev("Api", {
-      cwd: import.meta.dir,
+      cwd: import.meta.dirname,
       command: "bun run dev",
       port,
       env: { DATABASE_URL: database.url },

@@ -31,15 +31,16 @@ to the UI thread as node records, and GPUI draws them.
 - **One-command builds.** Describe the app once, then build, run, check or package it as a macOS `.app` and `.dmg` from a ready-made Effect CLI.
 
 > [!WARNING]
-> Effect UI is experimental. effect-gpui is tested with Effect 4.2.1 and Bun
-> 1.4.4. The `effect` peer dependency stays within the 4.2 series.
+> Effect UI is experimental. effect-gpui is tested with Effect 4.2.1 and Node.js 24. The `effect` peer dependency stays within the 4.2 series.
 > effect-gpui-host runs on macOS only for now.
 
 ## Install
 
+Use Node.js 24 or later. Rolldown is included with effect-gpui.
+
 ```sh
-bun add effect-gpui effect@~4.2.1
-bun add -d @effect/platform-bun
+npm install effect-gpui effect@~4.2.1
+npm install -D @effect/platform-node@~4.2.1
 ```
 
 Starting with 0.4.0, installs on Apple Silicon Macs include
@@ -88,23 +89,27 @@ export default app(Counter, {});
 
 ```ts
 // build.ts
-import { BunRuntime, BunServices } from "@effect/platform-bun";
+import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { Effect } from "effect";
 import { defineApp } from "effect-gpui/build";
 import * as Cli from "effect-gpui/cli";
 
 const app = defineApp({ name: "Counter", entry: "main.ts" });
 
-Cli.run(app).pipe(Effect.provide(BunServices.layer), BunRuntime.runMain);
+Cli.run(app).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain);
 ```
 
 ```sh
-bun build.ts dev     # open a window with hot reload
-bun build.ts start   # one-shot build and run
-bun build.ts bundle  # Counter.app, plus Counter.dmg on macOS
+node build.ts dev     # open a window with hot reload
+node build.ts start   # one-shot build and run
+node build.ts bundle  # Counter.app, plus Counter.dmg on macOS
 ```
 
-`bun build.ts check` runs the app in the host without a window, for CI.
+`node build.ts check` runs the app in the host without a window, for CI.
+
+The build script chooses the Effect platform. Node.js needs no Bun installation.
+If you prefer Bun, use `BunServices.layer` and `BunRuntime.runMain` from
+`@effect/platform-bun` and run `bun build.ts dev`. Both paths bundle with Rolldown.
 
 ## Examples
 
@@ -139,7 +144,7 @@ Run them locally with `bun run docs`.
 bun install          # install tools and patch TypeScript with effect-tsgo
 bun run host         # build effect-gpui-host with Rust 1.100.1
 bun run check        # Oxlint, Oxfmt and type checks with Effect diagnostics
-bun test
+bun run test
 bun run build
 bun run example:check
 bun run board:check

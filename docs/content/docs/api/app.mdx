@@ -25,7 +25,7 @@ function app<Props, Model, Msg, Events>(
 
 Registers the root component with effect-gpui-host. Default-export the result
 from the app's entry module. Inside the host, the host mounts it after the
-bundle evaluates. Outside the host, such as under `bun test`, it only returns
+bundle evaluates. Outside the host, such as under `bun run test`, it only returns
 the definition.
 
 `setup` runs once per mount, before the first render. A hot reload mounts

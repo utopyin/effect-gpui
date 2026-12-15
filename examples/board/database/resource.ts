@@ -51,8 +51,8 @@ export const Database = Effect.gen(function* () {
 
     const schema = yield* Drizzle.Schema("Schema", {
       dialect: "postgres",
-      schema: join(import.meta.dir, paths.schema),
-      out: join(import.meta.dir, paths.out),
+      schema: join(import.meta.dirname, paths.schema),
+      out: join(import.meta.dirname, paths.out),
     });
 
     const databaseUrl = yield* Migrate({

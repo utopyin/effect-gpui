@@ -1,5 +1,5 @@
 // The bridge to effect-gpui-host, installed by its prelude as `__runtime`.
-// Outside the host, such as in `bun test`, there is no bridge and `runtime`
+// Outside the host, such as in `bun run test`, there is no bridge and `runtime`
 // is undefined.
 
 /** A desktop or window event pushed by the host. */

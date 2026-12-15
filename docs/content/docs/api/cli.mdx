@@ -8,13 +8,11 @@ import * as Cli from "effect-gpui/cli";
 ```
 
 Turns an [app config](/docs/api/build#defineapp) into an
-[Effect CLI](https://effect.website) command. The library doesn't pick a
-platform: provide the layer for your runtime, such as `BunServices.layer` from
-`@effect/platform-bun` or `NodeServices.layer` from `@effect/platform-node`.
-The build itself still needs Bun.
+[Effect CLI](https://effect.website) command. Provide `NodeServices.layer` from
+`@effect/platform-node` and run the script with Node.js 24 or later.
 
 ```ts title="build.ts"
-import { BunRuntime, BunServices } from "@effect/platform-bun";
+import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { Effect } from "effect";
 import { defineApp } from "effect-gpui/build";
 import * as Cli from "effect-gpui/cli";
@@ -26,18 +24,31 @@ const app = defineApp({
   icon: "icon.png",
 });
 
-Cli.run(app, { version: "0.1.0" }).pipe(Effect.provide(BunServices.layer), BunRuntime.runMain);
+Cli.run(app, { version: "0.1.0" }).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain);
 ```
+
+## Choosing a runtime
+
+The build script supplies the Effect services. Node.js works without Bun.
+To run the script with Bun, install `@effect/platform-bun` at the version
+matching `effect`, replace the Node platform import with
+`import { BunRuntime, BunServices } from "@effect/platform-bun"`, and use
+`BunServices.layer` and `BunRuntime.runMain` in the last line. Run `bun build.ts check`
+to verify the build.
+
+Other runtimes need the required Effect services, the Node.js APIs used by
+the build tools, and support for Rolldown's native bindings. The desktop app
+itself runs in QuickJS inside the host.
 
 ## Subcommands
 
-| Command                                        | Does                                                  |
-| ---------------------------------------------- | ----------------------------------------------------- |
-| `bun build.ts build [--target <name>] [--hot]` | Builds `app` (default) or a fixture                   |
-| `bun build.ts dev`                             | Watches into `dist/dev` and runs the app, reloading   |
-| `bun build.ts start`                           | Builds the app and runs it once                       |
-| `bun build.ts check [--print-tree]`            | Builds the app and fixtures, runs each with no window |
-| `bun build.ts bundle`                          | Makes `<name>.app`, plus `<name>.dmg` on macOS        |
+| Command                                         | Does                                                  |
+| ----------------------------------------------- | ----------------------------------------------------- |
+| `node build.ts build [--target <name>] [--hot]` | Builds `app` (default) or a fixture                   |
+| `node build.ts dev`                             | Watches into `dist/dev` and runs the app, reloading   |
+| `node build.ts start`                           | Builds the app and runs it once                       |
+| `node build.ts check [--print-tree]`            | Builds the app and fixtures, runs each with no window |
+| `node build.ts bundle`                          | Makes `<name>.app`, plus `<name>.dmg` on macOS        |
 
 Each one runs the matching task from [`effect-gpui/build`](/docs/api/build).
 `--help` lists every subcommand and flag.
