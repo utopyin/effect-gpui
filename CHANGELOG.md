@@ -1,5 +1,11 @@
 # effect-gpui
 
+## 0.5.0
+
+### Minor Changes
+
+- 93e1bdc: Install a matching prebuilt host on macOS, glibc Linux and Windows for x64 and arm64. The bundle command now creates a portable application directory on Linux and Windows, with the executable beside its app resources.
+
 ## 0.4.0
 
 ### Minor Changes
