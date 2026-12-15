@@ -1,0 +1,25 @@
+{
+  "name": "@effect-gpui/host-darwin-x64",
+  "version": "0.4.0",
+  "description": "The prebuilt effect-gpui-host for macOS on Intel.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/utopyin/effect-gpui.git",
+    "directory": "packages/host-darwin-x64"
+  },
+  "files": [
+    "bin/effect-gpui-host"
+  ],
+  "os": [
+    "darwin"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "prepack": "node ../../scripts/verify-host.ts"
+  }
+}

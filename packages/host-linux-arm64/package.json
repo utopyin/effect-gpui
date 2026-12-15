@@ -1,0 +1,28 @@
+{
+  "name": "@effect-gpui/host-linux-arm64",
+  "version": "0.4.0",
+  "description": "The prebuilt effect-gpui-host for Linux on ARM64 (glibc).",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/utopyin/effect-gpui.git",
+    "directory": "packages/host-linux-arm64"
+  },
+  "files": [
+    "bin/effect-gpui-host"
+  ],
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "arm64"
+  ],
+  "libc": [
+    "glibc"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "prepack": "node ../../scripts/verify-host.ts"
+  }
+}

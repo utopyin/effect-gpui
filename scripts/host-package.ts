@@ -1,25 +1,37 @@
-// Build the release effect-gpui-host and place it in this platform's package.
+// Build natively by default. Pass --target <Rust triple> for a cross build.
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { chmod, copyFile, mkdir } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import { executable, targets, verifyHost } from "./verify-host.ts";
 
-const root = fileURLToPath(new URL("../", import.meta.url));
-const name = `host-${process.platform}-${process.arch}`;
-const bin = `${root}packages/${name}/bin`;
+const {
+  values: { target },
+} = parseArgs({ options: { target: { type: "string" } } });
+const platform =
+  target === undefined
+    ? `${process.platform}-${process.arch}`
+    : Array.from(targets).find(([, triple]) => triple === target)?.[0];
 
-if (!existsSync(`${root}packages/${name}/package.json`)) {
-  console.error(`There's no ${name} package for this platform yet.`);
-  process.exit(1);
+if (!platform || !targets.has(platform)) {
+  throw new Error(`No host package for ${target ?? platform}`);
 }
 
-execFileSync("cargo", ["+1.100.1", "build", "--release", "--locked"], {
-  cwd: `${root}crates/host`,
-  stdio: "inherit",
-});
+const root = resolve(import.meta.dirname, "..");
+const host = join(root, "crates", "host");
+const dir = join(root, "packages", `host-${platform}`);
+const binary = executable(platform);
+const args = ["+1.100.1", "build", "--release", "--locked"];
 
-await mkdir(bin, { recursive: true });
-await copyFile(`${root}crates/host/target/release/effect-gpui-host`, `${bin}/effect-gpui-host`);
-await chmod(`${bin}/effect-gpui-host`, 0o755);
+if (target) args.push("--target", target);
 
-console.log(`Copied effect-gpui-host into packages/${name}/bin`);
+execFileSync("cargo", args, { cwd: host, stdio: "inherit" });
+
+const out = resolve(host, process.env.CARGO_TARGET_DIR ?? "target", target ?? "", "release");
+const dest = join(dir, "bin", binary);
+
+await mkdir(join(dir, "bin"), { recursive: true });
+await copyFile(join(out, binary), dest);
+await chmod(dest, 0o755);
+verifyHost(dir);
+console.log(`Copied ${binary} into packages/host-${platform}/bin`);

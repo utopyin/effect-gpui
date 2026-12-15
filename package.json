@@ -112,7 +112,12 @@
     "effect": "~4.2.1"
   },
   "optionalDependencies": {
-    "@effect-gpui/host-darwin-arm64": "0.4.0"
+    "@effect-gpui/host-darwin-arm64": "0.4.0",
+    "@effect-gpui/host-darwin-x64": "0.4.0",
+    "@effect-gpui/host-linux-arm64": "0.4.0",
+    "@effect-gpui/host-linux-x64": "0.4.0",
+    "@effect-gpui/host-win32-arm64": "0.4.0",
+    "@effect-gpui/host-win32-x64": "0.4.0"
   },
   "packageManager": "bun@1.4.4"
 }

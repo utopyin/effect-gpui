@@ -8,7 +8,7 @@
     "directory": "packages/host-darwin-arm64"
   },
   "files": [
-    "bin"
+    "bin/effect-gpui-host"
   ],
   "os": [
     "darwin"
@@ -20,6 +20,6 @@
     "access": "public"
   },
   "scripts": {
-    "prepack": "test -x bin/effect-gpui-host"
+    "prepack": "node ../../scripts/verify-host.ts"
   }
 }

@@ -25,6 +25,11 @@
       },
       "optionalDependencies": {
         "@effect-gpui/host-darwin-arm64": "0.4.0",
+        "@effect-gpui/host-darwin-x64": "0.4.0",
+        "@effect-gpui/host-linux-arm64": "0.4.0",
+        "@effect-gpui/host-linux-x64": "0.4.0",
+        "@effect-gpui/host-win32-arm64": "0.4.0",
+        "@effect-gpui/host-win32-x64": "0.4.0",
       },
       "peerDependencies": {
         "effect": "~4.2.1",
@@ -128,6 +133,26 @@
     },
     "packages/host-darwin-arm64": {
       "name": "@effect-gpui/host-darwin-arm64",
+      "version": "0.4.0",
+    },
+    "packages/host-darwin-x64": {
+      "name": "@effect-gpui/host-darwin-x64",
+      "version": "0.4.0",
+    },
+    "packages/host-linux-arm64": {
+      "name": "@effect-gpui/host-linux-arm64",
+      "version": "0.4.0",
+    },
+    "packages/host-linux-x64": {
+      "name": "@effect-gpui/host-linux-x64",
+      "version": "0.4.0",
+    },
+    "packages/host-win32-arm64": {
+      "name": "@effect-gpui/host-win32-arm64",
+      "version": "0.4.0",
+    },
+    "packages/host-win32-x64": {
+      "name": "@effect-gpui/host-win32-x64",
       "version": "0.4.0",
     },
   },
@@ -265,6 +290,16 @@
     "@effect-gpui/docs": ["@effect-gpui/docs@workspace:docs"],
 
     "@effect-gpui/host-darwin-arm64": ["@effect-gpui/host-darwin-arm64@workspace:packages/host-darwin-arm64"],
+
+    "@effect-gpui/host-darwin-x64": ["@effect-gpui/host-darwin-x64@workspace:packages/host-darwin-x64"],
+
+    "@effect-gpui/host-linux-arm64": ["@effect-gpui/host-linux-arm64@workspace:packages/host-linux-arm64"],
+
+    "@effect-gpui/host-linux-x64": ["@effect-gpui/host-linux-x64@workspace:packages/host-linux-x64"],
+
+    "@effect-gpui/host-win32-arm64": ["@effect-gpui/host-win32-arm64@workspace:packages/host-win32-arm64"],
+
+    "@effect-gpui/host-win32-x64": ["@effect-gpui/host-win32-x64@workspace:packages/host-win32-x64"],
 
     "@effect/platform-bun": ["@effect/platform-bun@4.2.1", "", { "dependencies": { "@effect/platform-node-shared": "4.2.1" }, "peerDependencies": { "effect": "^4.2.1" } }, "sha512-Qlb5gRX487De7gpTTcBkpBhkLqbX2LLF9PXkXDXu1Ayz6FQ7pmWc6396aa/6tGbf1rcOl5ETlprzsGQXMOflMw=="],
 

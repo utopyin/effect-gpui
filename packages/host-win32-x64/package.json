@@ -1,0 +1,25 @@
+{
+  "name": "@effect-gpui/host-win32-x64",
+  "version": "0.4.0",
+  "description": "The prebuilt effect-gpui-host for Windows on x64.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/utopyin/effect-gpui.git",
+    "directory": "packages/host-win32-x64"
+  },
+  "files": [
+    "bin/effect-gpui-host.exe"
+  ],
+  "os": [
+    "win32"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "prepack": "node ../../scripts/verify-host.ts"
+  }
+}
