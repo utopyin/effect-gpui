@@ -1,5 +1,11 @@
 # effect-gpui
 
+## 0.5.1
+
+### Patch Changes
+
+- 85666c4: Allow the full Effect 4.2 series as a peer dependency.
+
 ## 0.5.0
 
 ### Minor Changes
