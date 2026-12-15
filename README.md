@@ -36,8 +36,8 @@ to the UI thread as node records, and GPUI draws them.
 ## Install
 
 ```sh
-bun add effect-gpui effect@~4.2.1
-bun add -D @effect/platform-node@~4.2.1
+bun add effect-gpui effect@~4.2.0
+bun add -D @effect/platform-node@~4.2.0
 ```
 
 Keep optional dependencies enabled to install the matching native host.

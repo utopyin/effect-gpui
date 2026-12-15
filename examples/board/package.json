@@ -13,7 +13,7 @@
     "test:headless": "node --conditions=effect-gpui-source test/headless.ts"
   },
   "dependencies": {
-    "effect": "4.2.1",
+    "effect": "~4.2.1",
     "effect-gpui": "workspace:*"
   },
   "devDependencies": {

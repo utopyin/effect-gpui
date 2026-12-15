@@ -9,10 +9,10 @@
     "start": "bun --conditions=effect-gpui-source build.ts start"
   },
   "dependencies": {
-    "effect": "4.2.1",
+    "effect": "~4.2.0",
     "effect-gpui": "workspace:*"
   },
   "devDependencies": {
-    "@effect/platform-node": "4.2.1"
+    "@effect/platform-node": "~4.2.0"
   }
 }

@@ -32,7 +32,7 @@
         "@effect-gpui/host-win32-x64": "0.4.0",
       },
       "peerDependencies": {
-        "effect": "~4.2.1",
+        "effect": "~4.2.0",
       },
     },
     "docs": {
@@ -63,7 +63,7 @@
     "examples/board": {
       "name": "@example/board",
       "dependencies": {
-        "effect": "4.2.1",
+        "effect": "~4.2.1",
         "effect-gpui": "workspace:*",
       },
       "devDependencies": {
@@ -76,20 +76,20 @@
     "examples/board/client": {
       "name": "@board/client",
       "dependencies": {
-        "effect": "4.2.1",
+        "effect": "~4.2.1",
         "effect-gpui": "workspace:*",
       },
       "devDependencies": {
-        "@effect/platform-node": "4.2.1",
+        "@effect/platform-node": "~4.2.0",
         "alchemy": "2.0.0-beta.88",
       },
     },
     "examples/board/database": {
       "name": "@board/database",
       "dependencies": {
-        "@effect/sql-pg": "4.2.1",
+        "@effect/sql-pg": "~4.2.0",
         "drizzle-orm": "1.0.0-rc.5",
-        "effect": "4.2.1",
+        "effect": "~4.2.1",
       },
       "devDependencies": {
         "@alchemy.run/docker": "2.0.0-beta.88",
@@ -103,9 +103,9 @@
       "name": "@board/server",
       "dependencies": {
         "@board/database": "workspace:*",
-        "@effect/platform-node": "4.2.1",
+        "@effect/platform-node": "~4.2.0",
         "drizzle-orm": "1.0.0-rc.5",
-        "effect": "4.2.1",
+        "effect": "~4.2.1",
       },
       "devDependencies": {
         "alchemy": "2.0.0-beta.88",
@@ -114,21 +114,21 @@
     "examples/counter": {
       "name": "@example/counter",
       "dependencies": {
-        "effect": "4.2.1",
+        "effect": "~4.2.0",
         "effect-gpui": "workspace:*",
       },
       "devDependencies": {
-        "@effect/platform-node": "4.2.1",
+        "@effect/platform-node": "~4.2.0",
       },
     },
     "examples/launcher": {
       "name": "@example/launcher",
       "dependencies": {
-        "effect": "4.2.1",
+        "effect": "~4.2.1",
         "effect-gpui": "workspace:*",
       },
       "devDependencies": {
-        "@effect/platform-node": "4.2.1",
+        "@effect/platform-node": "~4.2.0",
       },
     },
     "packages/host-darwin-arm64": {

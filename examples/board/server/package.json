@@ -10,9 +10,9 @@
   },
   "dependencies": {
     "@board/database": "workspace:*",
-    "@effect/platform-node": "4.2.1",
+    "@effect/platform-node": "~4.2.0",
     "drizzle-orm": "1.0.0-rc.5",
-    "effect": "4.2.1"
+    "effect": "~4.2.1"
   },
   "devDependencies": {
     "alchemy": "2.0.0-beta.88"
