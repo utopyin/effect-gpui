@@ -24,12 +24,12 @@
         "typescript": "7.0.2",
       },
       "optionalDependencies": {
-        "@effect-gpui/host-darwin-arm64": "0.5.0",
-        "@effect-gpui/host-darwin-x64": "0.5.0",
-        "@effect-gpui/host-linux-arm64": "0.5.0",
-        "@effect-gpui/host-linux-x64": "0.5.0",
-        "@effect-gpui/host-win32-arm64": "0.5.0",
-        "@effect-gpui/host-win32-x64": "0.5.0",
+        "@effect-gpui/host-darwin-arm64": "0.5.1",
+        "@effect-gpui/host-darwin-x64": "0.5.1",
+        "@effect-gpui/host-linux-arm64": "0.5.1",
+        "@effect-gpui/host-linux-x64": "0.5.1",
+        "@effect-gpui/host-win32-arm64": "0.5.1",
+        "@effect-gpui/host-win32-x64": "0.5.1",
       },
       "peerDependencies": {
         "effect": "~4.2.0",
@@ -133,27 +133,27 @@
     },
     "packages/host-darwin-arm64": {
       "name": "@effect-gpui/host-darwin-arm64",
-      "version": "0.5.0",
+      "version": "0.5.1",
     },
     "packages/host-darwin-x64": {
       "name": "@effect-gpui/host-darwin-x64",
-      "version": "0.5.0",
+      "version": "0.5.1",
     },
     "packages/host-linux-arm64": {
       "name": "@effect-gpui/host-linux-arm64",
-      "version": "0.5.0",
+      "version": "0.5.1",
     },
     "packages/host-linux-x64": {
       "name": "@effect-gpui/host-linux-x64",
-      "version": "0.5.0",
+      "version": "0.5.1",
     },
     "packages/host-win32-arm64": {
       "name": "@effect-gpui/host-win32-arm64",
-      "version": "0.5.0",
+      "version": "0.5.1",
     },
     "packages/host-win32-x64": {
       "name": "@effect-gpui/host-win32-x64",
-      "version": "0.5.0",
+      "version": "0.5.1",
     },
   },
   "packages": {

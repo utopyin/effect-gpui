@@ -1,6 +1,6 @@
 {
   "name": "@effect-gpui/host-win32-arm64",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "The prebuilt effect-gpui-host for Windows on ARM64.",
   "repository": {
     "type": "git",

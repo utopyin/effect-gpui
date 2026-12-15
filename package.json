@@ -1,6 +1,6 @@
 {
   "name": "effect-gpui",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Native desktop apps with Effect UI and Effect Atom, drawn by GPUI.",
   "keywords": [
     "desktop",
@@ -112,12 +112,12 @@
     "effect": "~4.2.0"
   },
   "optionalDependencies": {
-    "@effect-gpui/host-darwin-arm64": "0.5.0",
-    "@effect-gpui/host-darwin-x64": "0.5.0",
-    "@effect-gpui/host-linux-arm64": "0.5.0",
-    "@effect-gpui/host-linux-x64": "0.5.0",
-    "@effect-gpui/host-win32-arm64": "0.5.0",
-    "@effect-gpui/host-win32-x64": "0.5.0"
+    "@effect-gpui/host-darwin-arm64": "0.5.1",
+    "@effect-gpui/host-darwin-x64": "0.5.1",
+    "@effect-gpui/host-linux-arm64": "0.5.1",
+    "@effect-gpui/host-linux-x64": "0.5.1",
+    "@effect-gpui/host-win32-arm64": "0.5.1",
+    "@effect-gpui/host-win32-x64": "0.5.1"
   },
   "packageManager": "bun@1.4.4"
 }
