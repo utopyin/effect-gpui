@@ -97,7 +97,17 @@ jobs:
           name: counter
           path: counter
       - name: Run the counter with the packaged host
-        run: ./packages/host-${{ matrix.target }}/bin/effect-gpui-host${{ runner.os == 'Windows' && '.exe' || '' }} check counter
+        if: runner.os != 'Windows'
+        run: ./packages/host-${{ matrix.target }}/bin/effect-gpui-host check counter
+      - name: Check Windows startup and run the counter
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $exe = "./packages/host-${{ matrix.target }}/bin/effect-gpui-host.exe"
+          & $exe --version
+          if ($LASTEXITCODE) { throw ("Host startup failed: 0x{0:X8}" -f $LASTEXITCODE) }
+          & $exe check counter
+          if ($LASTEXITCODE) { throw ("Counter failed: 0x{0:X8}" -f $LASTEXITCODE) }
       - uses: actions/upload-artifact@v4
         with:
           name: host-${{ matrix.target }}
