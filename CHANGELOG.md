@@ -1,5 +1,21 @@
 # effect-gpui
 
+## 0.4.0
+
+### Minor Changes
+
+- a5d6d2f: Focused inputs now use the text color for the native caret by default. Override it with `h.input.caretColor("#67DDF0")`. Use the typed `cursor` style for mouse pointers in place of boolean flags such as `cursor_pointer`. Enabled controls default to a pointing hand.
+- 886c3b9: Run apps in effect-gpui-host, a native host that embeds QuickJS on its own thread and draws with GPUI, instead of GPUI Shell.
+
+  - `effect-gpui/shell` is now `effect-gpui/app`. Its `setup` receives `(send, restored, window)`, and `window.focus(id)` moves the keyboard to an element by id.
+  - Elements gain controlled `input`, `svg`, `img`, gradient backgrounds, and `hover`, `active`, `focusStyle`, `focused`, `tabStop`, `keys`, `tooltip`, `label` and `dragRegion`.
+  - Custom native elements are Rust functions registered on your own host build with `Host::element`.
+  - `defineApp` takes `id`, `version` and `host` instead of `shell` and `manifest`. `check --print-spec` is now `check --print-tree`, and `bundle` writes a signed macOS `.app` and `.dmg`.
+  - `effect-gpui/desktop` adds `Maximize`, `ToggleFullscreen`, `Minimize` and `Quit` Commands.
+  - On Apple Silicon Macs, installing effect-gpui now includes the matching native host as an optional dependency.
+
+- 64bf5db: Build and watch desktop apps with Node.js and Rolldown. Run `node build.ts` with `NodeRuntime` and `NodeServices` from `@effect/platform-node`. The `compile` and `buildApp` results now expose Rolldown's `output` and an `inputs` list.
+
 ## 0.3.0
 
 ### Minor Changes
