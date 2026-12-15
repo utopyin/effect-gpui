@@ -31,12 +31,12 @@ to the UI thread as node records, and GPUI draws them.
 - **One-command builds.** Describe the app once, then build, run, check or package it as a macOS `.app` and `.dmg` from a ready-made Effect CLI.
 
 > [!WARNING]
-> Effect UI is experimental. effect-gpui is tested with Effect 4.2.1 and Node.js 24. The `effect` peer dependency stays within the 4.2 series.
+> Effect UI is experimental. The `effect` peer dependency stays within the 4.2 series.
 > effect-gpui-host runs on macOS only for now.
 
 ## Install
 
-Use Node.js 24 or later. Rolldown is included with effect-gpui.
+This example uses Node.js to run the build script.
 
 ```sh
 npm install effect-gpui effect@~4.2.1
@@ -106,10 +106,6 @@ node build.ts bundle  # Counter.app, plus Counter.dmg on macOS
 ```
 
 `node build.ts check` runs the app in the host without a window, for CI.
-
-The build script chooses the Effect platform. Node.js needs no Bun installation.
-If you prefer Bun, use `BunServices.layer` and `BunRuntime.runMain` from
-`@effect/platform-bun` and run `bun build.ts dev`. Both paths bundle with Rolldown.
 
 ## Examples
 

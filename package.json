@@ -96,6 +96,7 @@
     "@alchemy.run/cloudflare": "2.0.0-beta.88",
     "@alchemy.run/github": "2.0.0-beta.88",
     "@changesets/cli": "^3.2.0",
+    "@effect/platform-bun": "4.2.1",
     "@effect/platform-node": "4.2.1",
     "@effect/tsgo": "0.73.7",
     "@stylistic/eslint-plugin": "^5.10.0",
