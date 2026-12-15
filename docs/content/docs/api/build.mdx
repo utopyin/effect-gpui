@@ -61,8 +61,7 @@ Describes an app once. Each target builds into its own folder under `outdir`
 | `dev`          | `entry`         | `<outdir>/dev`       |
 | a fixture name | `fixtures[...]` | `<outdir>/<fixture>` |
 
-- `name` is the display name: the window title, the menu, `<name>.app` and
-  `<name>.dmg`.
+- `name` sets the window title, menu label and package name.
 - `id` is the reverse-DNS bundle identifier. It defaults to
   `local.effect-gpui.<name>`, lowercased with dashes. `version` defaults to
   `0.0.0`.
@@ -76,7 +75,7 @@ Describes an app once. Each target builds into its own folder under `outdir`
   [native elements](/docs/guides/custom-elements).
 - `icon` is a square PNG for the `.app` bundle.
 - `desktop` sets what the host needs before the script runs. An `accessory`
-  activation hides the Dock icon. A `"panel"` window floats above other
+  activation hides the Dock icon on macOS. A `"panel"` window floats above other
   windows, on every Space, without a title bar. `visible` defaults to `true`.
   `hideOnBlur` hides the window when it loses the keyboard.
 
@@ -108,7 +107,7 @@ picks the first of:
    repository;
 5. `effect-gpui-host` on `PATH`.
 
-On Apple Silicon Macs, the matching host ships as an optional dependency.
+The matching host ships as an optional dependency. On Windows the executable has an `.exe` extension.
 See [Getting started](/docs/getting-started#the-host) for source builds.
 
 ## build
@@ -163,7 +162,12 @@ function bundle(
 ): Effect<{ app: string; dmg?: string }, BuildError | PlatformError, BuildServices>;
 ```
 
-Builds the app, then makes `<outdir>/bundle/<name>.app`:
+Packages the app for the current system. On Linux and Windows, `app` in the
+result points to `<outdir>/bundle/<name>/`. Distribute the whole folder.
+The executable (`<name>` or `<name>.exe`) loads the adjacent `app/` directory.
+The host uses a safe filename if the display name contains reserved characters.
+
+On macOS, `app` points to `<outdir>/bundle/<name>.app`, which contains:
 
 - the host executable in `Contents/MacOS`, named after the app;
 - the build in `Contents/Resources/app`;

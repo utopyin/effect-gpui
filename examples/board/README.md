@@ -60,8 +60,7 @@ The insertion line shows where the issue will land. Press **Esc** to cancel.
 Postgres saves the order. When priority sorting is active, dragging changes
 status and priority determines the order. Press **P** to resume manual ordering.
 
-The app uses the system UI font on macOS. effect-gpui-host runs on macOS
-only for now. The screenshot comes from macOS at 2× display scale. Icons are
+The app uses the system UI font on macOS. The screenshot comes from macOS at 2× display scale. Icons are
 [Nucleo](https://nucleoapp.com) UI glyphs.
 
 ## Keyboard shortcuts
@@ -87,7 +86,12 @@ The title field handles text editing shortcuts. Choosing a status, priority
 or label returns focus to the title without replacing its text. Press Escape
 to close a picker, then Escape again to return to the board.
 
-## Package for macOS
+## Package the app
+
+On Linux and Windows, run `bun run build` in `client/` and distribute the whole
+`dist/bundle/Orbit/` folder, including its `app/` directory.
+
+### macOS
 
 Run `bun run build` in `client/`. It runs the `bundle` task from
 `effect-gpui/build`: it builds the app into `dist/app`, copies it with

@@ -42,13 +42,13 @@ itself runs in QuickJS inside the host.
 
 ## Subcommands
 
-| Command                                         | Does                                                  |
-| ----------------------------------------------- | ----------------------------------------------------- |
-| `node build.ts build [--target <name>] [--hot]` | Builds `app` (default) or a fixture                   |
-| `node build.ts dev`                             | Watches into `dist/dev` and runs the app, reloading   |
-| `node build.ts start`                           | Builds the app and runs it once                       |
-| `node build.ts check [--print-tree]`            | Builds the app and fixtures, runs each with no window |
-| `node build.ts bundle`                          | Makes `<name>.app`, plus `<name>.dmg` on macOS        |
+| Command                                         | Does                                                    |
+| ----------------------------------------------- | ------------------------------------------------------- |
+| `node build.ts build [--target <name>] [--hot]` | Builds `app` (default) or a fixture                     |
+| `node build.ts dev`                             | Watches into `dist/dev` and runs the app, reloading     |
+| `node build.ts start`                           | Builds the app and runs it once                         |
+| `node build.ts check [--print-tree]`            | Builds the app and fixtures, runs each with no window   |
+| `node build.ts bundle`                          | Creates a portable folder or a macOS app and disk image |
 
 Each one runs the matching task from [`effect-gpui/build`](/docs/api/build).
 `--help` lists every subcommand and flag.
@@ -86,7 +86,7 @@ directly on a build folder that holds `main.js`:
 | `effect-gpui-host check <dir>`              | Runs the app without a window and fails if it fails          |
 | `effect-gpui-host check <dir> --print-tree` | Same, and prints the node tree with tags, ids, props, styles |
 | `effect-gpui-host --version`                | Prints the host version                                      |
-| `effect-gpui-host`                          | Runs the app packaged in `../Resources/app` next to itself   |
+| `effect-gpui-host`                          | Loads the adjacent `app/` or the macOS bundle resources      |
 
 `check` waits until the app goes quiet for 300 ms, up to 20 seconds. It fails
 when the app throws or renders nothing.

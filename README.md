@@ -28,11 +28,10 @@ to the UI thread as node records, and GPUI draws them.
 - **Native controls.** Layout containers, controlled text inputs, SVG, images and GPUI Base buttons, links, checkboxes, switches, radios and toggles. Add your own native elements in Rust.
 - **Desktop integration.** Window visibility, global shortcuts, full screen and panel windows from `effect-gpui/desktop`.
 - **Hot reload.** Rebuild on save and keep the root model and serializable atoms.
-- **One-command builds.** Describe the app once, then build, run, check or package it as a macOS `.app` and `.dmg` from a ready-made Effect CLI.
+- **One-command builds.** Describe the app once, then build, run, check or package it for the current desktop with the Effect CLI.
 
 > [!WARNING]
 > Effect UI is experimental. The `effect` peer dependency stays within the 4.2 series.
-> effect-gpui-host runs on macOS only for now.
 
 ## Install
 
@@ -43,11 +42,11 @@ npm install effect-gpui effect@~4.2.1
 npm install -D @effect/platform-node@~4.2.1
 ```
 
-Starting with 0.4.0, installs on Apple Silicon Macs include
-`@effect-gpui/host-darwin-arm64` automatically. Keep optional dependencies
-enabled. No Rust toolchain is needed to run or bundle an app.
+Keep optional dependencies enabled to install the matching native host.
+Prebuilt hosts target macOS, Windows and glibc Linux on x64 and arm64.
+You can run and bundle apps on these targets without Rust.
 
-For a custom host or an Intel Mac, build from the matching release with
+For a custom host, build from the matching release with
 `bun install` and `bun run host` (rustup and Rust 1.100.1). Set
 `EFFECT_GPUI_HOST` or `host` in `defineApp` to the resulting
 `crates/host/target/release/effect-gpui-host` binary.
@@ -102,7 +101,7 @@ Cli.run(app).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain);
 ```sh
 node build.ts dev     # open a window with hot reload
 node build.ts start   # one-shot build and run
-node build.ts bundle  # Counter.app, plus Counter.dmg on macOS
+node build.ts bundle  # portable folder on Linux and Windows, .app and .dmg on macOS
 ```
 
 `node build.ts check` runs the app in the host without a window, for CI.

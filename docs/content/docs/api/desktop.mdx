@@ -24,7 +24,7 @@ const Visible: UiAtom.Shared<"Desktop.Visible", boolean>;
 ```
 
 Whether the app window is on screen. Writing `true` brings it forward with the
-keyboard. Writing `false` hides it and returns focus to the previous app.
+keyboard. Writing `false` hides the app on macOS and minimizes the window on Linux and Windows.
 Hiding on blur, set with `desktop.window.hideOnBlur`, updates it too.
 
 ## hotkey
@@ -41,6 +41,8 @@ reads: {
   toggle: { provider: Desktop.hotkey("ctrl+alt+cmd+KeyK"), onChange: () => "Toggle" },
 },
 ```
+
+On Linux, global shortcuts use X11. A Wayland session may restrict them.
 
 ## Window operations
 

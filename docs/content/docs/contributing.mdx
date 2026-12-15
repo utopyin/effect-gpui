@@ -14,12 +14,12 @@ effect-gpui-host lives in `crates/host`. It needs rustup and Rust 1.100.1.
 
 ```sh
 bun run host           # release build in crates/host/target/release
-bun run host:package   # also copy it into packages/host-darwin-arm64/bin
+bun run host:package   # also copy it into packages/host-<platform>-<arch>/bin
 cd crates/host && cargo +1.100.1 test
 ```
 
-The Apple Silicon package is an optional dependency. A local copy in
-`packages/host-darwin-arm64/bin` takes precedence over Cargo's output.
+Each platform package is an optional dependency. A local copy in
+`packages/host-<platform>-<arch>/bin` takes precedence over Cargo's output.
 After editing Rust, rerun `bun run host:package` or set `EFFECT_GPUI_HOST`
 to the Cargo binary.
 
@@ -72,11 +72,15 @@ Cloudflare, then `bun run docs:deploy`.
 ## Releases
 
 Run `bun run changeset` with each user-facing change. Review the plan with
-`bun run changeset status`. Changesets versions effect-gpui and the Apple
-Silicon host together and pins the optional dependency to that exact version.
+`bun run changeset status`. Changesets versions effect-gpui and all six hosts together
+and pins the optional dependencies to that exact version.
 
 On pushes to main, the Release workflow opens or updates the release PR.
-After merge, the Apple Silicon runner builds the library and the locked Rust
-host, checks the counter headlessly and publishes the host before the library.
-Both npm packages need a trusted publisher for `utopyin/effect-gpui`,
-workflow `release.yml`, environment `npm`.
+After merge, native x64 and arm64 runners build the locked Rust host on
+macOS, Windows and Ubuntu 24.04. Each runner checks the same counter bundle
+headlessly. The publish job restores executable permissions, verifies the
+binary formats and architectures, then publishes the hosts before the library.
+
+Before the first release of a new target, bootstrap its npm package and
+configure its trusted publisher for `utopyin/effect-gpui`, workflow
+`release.yml`, environment `npm`. All seven packages need this configuration.

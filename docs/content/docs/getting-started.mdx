@@ -15,15 +15,21 @@ Rolldown comes with effect-gpui and bundles the app for QuickJS.
 
 ## The host
 
-Apps run in effect-gpui-host, a native binary. It runs on macOS only for now.
-Starting with 0.4.0, installing effect-gpui on an Apple Silicon Mac with
-an arm64 package manager also installs `@effect-gpui/host-darwin-arm64`.
-Leave optional dependencies enabled and skip to [Write an app](#write-an-app).
-You can run, check and bundle apps without Rust.
+Apps run in effect-gpui-host, a native executable. Leave optional dependencies
+enabled to install the package for your operating system and CPU automatically.
+The host packages target x64 and arm64 on macOS, Windows and glibc Linux.
+For example, Windows on x64 uses `@effect-gpui/host-win32-x64`.
+
+Linux builds use Ubuntu 24.04 and target X11 and Wayland. Install a Vulkan
+driver and the XKB and FreeType runtime libraries. On Ubuntu, install
+`libxkbcommon-x11-0`, `libfreetype6` and `libvulkan1` if missing.
+The prebuilt packages do not target musl distributions such as Alpine.
+
+With a prebuilt host, skip to [Write an app](#write-an-app).
 
 ### Build from source
 
-For an Intel Mac or a custom host, check out the release matching your
+For a custom host, check out the release matching your
 installed effect-gpui version. Building requires rustup and Rust 1.100.1.
 
 ```sh
@@ -100,7 +106,7 @@ Cli.run(app).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain);
 node build.ts build         # one-shot bundle in dist/app
 node build.ts start         # build, then open the app
 node build.ts dev           # opens a window and reloads on save
-node build.ts bundle        # Counter.app and Counter.dmg
+node build.ts bundle        # package for the current system
 node build.ts --help        # every subcommand and flag
 ```
 
