@@ -56,6 +56,21 @@
       "types": "./dist/lib/cli.d.ts",
       "effect-gpui-source": "./src/cli.ts",
       "default": "./dist/lib/cli.js"
+    },
+    "./platform": {
+      "types": "./dist/lib/platform.d.ts",
+      "effect-gpui-source": "./src/platform.ts",
+      "default": "./dist/lib/platform.js"
+    },
+    "./bun": {
+      "types": "./dist/lib/bun.d.ts",
+      "effect-gpui-source": "./src/bun.ts",
+      "default": "./dist/lib/bun.js"
+    },
+    "./node": {
+      "types": "./dist/lib/node.d.ts",
+      "effect-gpui-source": "./src/node.ts",
+      "default": "./dist/lib/node.js"
     }
   },
   "publishConfig": {
@@ -64,10 +79,11 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "bun run check:types",
-    "test": "node --conditions=effect-gpui-source --test test/*.test.ts examples/board/test/*.test.ts",
+    "test": "node --conditions=effect-gpui-source --test test/*.test.ts examples/board/test/*.test.ts examples/launcher/*.test.ts",
     "example:check": "bun run --cwd examples/counter check",
     "host": "cd crates/host && cargo +1.100.1 build --release",
     "host:package": "node scripts/host-package.ts",
+    "launcher:check": "bun run --cwd examples/launcher check",
     "launcher": "bun run --cwd examples/launcher dev",
     "example": "bun run --cwd examples/counter dev",
     "changeset": "changeset",
@@ -109,7 +125,17 @@
     "typescript": "7.0.2"
   },
   "peerDependencies": {
+    "@effect/platform-bun": "~4.2.0",
+    "@effect/platform-node": "~4.2.0",
     "effect": "~4.2.0"
+  },
+  "peerDependenciesMeta": {
+    "@effect/platform-bun": {
+      "optional": true
+    },
+    "@effect/platform-node": {
+      "optional": true
+    }
   },
   "optionalDependencies": {
     "@effect-gpui/host-darwin-arm64": "0.5.1",

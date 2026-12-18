@@ -1,6 +1,8 @@
-import { Effect, Exit, Scope } from "effect";
+import { Effect, Exit, Layer, Scope } from "effect";
 import { AtomRegistry } from "effect/reactivity";
 import type { Component } from "effect/ui";
+import type { AppConfig, Entry } from "./build.ts";
+import * as Platform from "./platform.ts";
 import type * as Gpui from "./Gpui.ts";
 import * as GpuiHost from "./GpuiHost.ts";
 import { hotState } from "./hot.ts";
@@ -30,43 +32,68 @@ type Setup<Model, Msg, Events> =
       window: AppWindow,
     ) => AppOptions<Events>);
 
-type Root<Props, Model, Msg, Events> = Component.Members<
+// The build checks the entry requirements before injecting the platform module.
+declare const __EFFECT_GPUI_LAYER__: Layer.Layer<unknown, unknown>;
+declare const __EFFECT_GPUI_ASYNC__: boolean;
+
+type Framework = AtomRegistry.AtomRegistry | Gpui.Host;
+type Root<Props, Model, Msg, Events, R> = Component.Members<
   string,
   Props,
   Model,
   Msg,
   Events,
-  AtomRegistry.AtomRegistry | Gpui.Host,
+  R,
   Gpui.Elements,
   any
 >;
 
-/** What `app` returns: the root component and how to mount it. */
-export interface AppDefinition<Props, Model, Msg, Events> {
-  readonly component: Root<Props, Model, Msg, Events>;
-  readonly props: Exclude<Component.PropsInput<Props>, Effect.Effect<Props>>;
+type Metadata = Pick<AppConfig, "name" | "id" | "version" | "desktop">;
+
+export interface AppDefinition<
+  Props,
+  Model,
+  Msg,
+  Events,
+  R = Framework,
+  P = never,
+> extends Metadata {
+  readonly component: Root<Props, Model, Msg, Events, R>;
+  readonly props: Component.PropsInput<Props, never, P>;
+  readonly entry: Entry;
 }
 
 /**
- * Registers the window's root component with effect-gpui-host. Default-export
- * the result from the app's entry module.
- *
- * `setup` runs once per mount, before the first render. It receives `send`,
- * which delivers a message to the root, the Model a hot reload restored, and
- * the window.
+ * Declare the source module and root together. The build reads the declaration,
+ * while only the host evaluates the props Effect and mounts the component.
  */
-export function app<Props, Model, Msg, Events>(
-  component: Root<Props, Model, Msg, Events>,
-  props: Exclude<Component.PropsInput<Props>, Effect.Effect<Props>>,
-  setup: Setup<Model, Msg, Events> = {},
-): AppDefinition<Props, Model, Msg, Events> {
+export function app<Props, Model, Msg, Events, R, P = never>(
+  options: Metadata & {
+    readonly main: string;
+    readonly component: Root<Props, Model, Msg, Events, R>;
+    readonly props: Component.PropsInput<NoInfer<Props>, never, P>;
+    readonly setup?: Setup<Model, Msg, Events>;
+  },
+): Effect.Effect<
+  AppDefinition<Props, Model, Msg, Events, R, P>,
+  never,
+  Platform.Required<Exclude<R, Framework> | P>
+> {
+  const { main, setup = {}, component, props, ...metadata } = options;
+
   if (runtime) runtime.app = application(component, props, setup, runtime.commit);
-  return { component, props };
+
+  return Effect.map(Platform.current, (platform) => ({
+    ...metadata,
+    component,
+    props,
+    entry: { url: main, platform },
+  }));
 }
 
 function application<Props, Model, Msg, Events>(
-  component: Root<Props, Model, Msg, Events>,
-  props: Exclude<Component.PropsInput<Props>, Effect.Effect<Props>>,
+  component: Root<Props, Model, Msg, Events, unknown>,
+  input: Component.PropsInput<NoInfer<Props>, never, unknown>,
   setup: Setup<Model, Msg, Events>,
   send: (json: string) => void,
 ): Application {
@@ -79,21 +106,25 @@ function application<Props, Model, Msg, Events>(
     disposed: false,
 
     start() {
-      scope = Scope.makeUnsafe();
+      const current = Scope.makeUnsafe();
 
-      const hot =
-        typeof __EFFECT_GPUI_HOT__ !== "undefined" && __EFFECT_GPUI_HOT__
-          ? hotState<Model, Props>(session, component.definition, component.model, props as Props)
-          : undefined;
-      const restored = hot?.model;
-      let deliver: ((message: Msg) => void) | undefined;
-
-      const { onDispose, ...options } =
-        typeof setup === "function"
-          ? setup((message) => deliver?.(message), restored, { focus: (id) => host?.focus(id) })
-          : setup;
+      scope = current;
 
       const mounted = Effect.gen(function* () {
+        const props = Effect.isEffect(input) ? yield* input : (input as Props);
+
+        const hot =
+          typeof __EFFECT_GPUI_HOT__ !== "undefined" && __EFFECT_GPUI_HOT__
+            ? hotState<Model, Props>(session, component.definition, component.model, props)
+            : undefined;
+        const restored = hot?.model;
+        let deliver: ((message: Msg) => void) | undefined;
+
+        const { onDispose, ...options } =
+          typeof setup === "function"
+            ? setup((message) => deliver?.(message), restored, { focus: (id) => host?.focus(id) })
+            : setup;
+
         if (onDispose) yield* Effect.addFinalizer(() => Effect.sync(onDispose));
 
         const registry =
@@ -118,7 +149,7 @@ function application<Props, Model, Msg, Events>(
                 },
               });
 
-        return yield* GpuiHost.mount(initial, props, {
+        const mount = yield* GpuiHost.mount(initial, Effect.succeed(props), {
           ...options,
           registry,
           onCommit: (commit) => {
@@ -126,10 +157,6 @@ function application<Props, Model, Msg, Events>(
             send(JSON.stringify(commit));
           },
         });
-      });
-
-      try {
-        const mount = Effect.runSync(Scope.provide(scope)(mounted));
 
         host = mount.host;
         deliver = mount.root.send;
@@ -138,10 +165,18 @@ function application<Props, Model, Msg, Events>(
           save = () => hot.save(mount.root.model(), mount.registry);
           save();
         }
-      } catch (error) {
-        Effect.runFork(Scope.close(scope, Exit.die(error)));
-        throw error;
-      }
+      });
+
+      const start = Effect.gen(function* () {
+        const services = yield* Layer.build(__EFFECT_GPUI_LAYER__);
+        yield* Effect.provide(mounted, services);
+      }).pipe(
+        Scope.provide(current),
+        Effect.onError((cause) => Scope.close(current, Exit.failCause(cause))),
+      );
+
+      // The embedded host starts synchronously. Child processes await startup.
+      return __EFFECT_GPUI_ASYNC__ ? Effect.runPromise(start) : Effect.runSync(start);
     },
 
     dispatch(json) {

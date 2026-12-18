@@ -9,7 +9,7 @@ export type HostEvent =
 
 /** What the application registers for the host to drive. */
 export interface Application {
-  start(): void;
+  start(): void | Promise<void>;
   dispatch(event: string): void;
   dispose(): void;
   disposed: boolean;

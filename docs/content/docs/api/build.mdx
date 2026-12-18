@@ -12,7 +12,7 @@ layers:
 
 - **App tasks**: `defineApp`, `build`, `dev`, `start`, `check` and `bundle`.
   They return Effects that need `FileSystem`, `Path` and `ChildProcessSpawner`.
-  Provide them with a platform layer such as `NodeServices.layer`.
+  Resolve the app first, then provide [build services](/docs/api/cli#choosing-a-runtime).
 - **Compiling one entry**: `compile` and `watchCompile`. They need no services.
 - **Promise helpers**: `buildApp`, `watchBuild` and `watchApp`, for scripts that
   don't use Effect.
@@ -24,13 +24,18 @@ To get all app tasks as a command line, see [`effect-gpui/cli`](/docs/api/cli).
 ```ts
 function defineApp<const A extends AppConfig>(app: A): A;
 
+interface Entry {
+  readonly url: string;
+  readonly platform: Platform.Target;
+}
+
 interface AppConfig {
   readonly name: string;
   readonly id?: string;
   readonly version?: string;
-  readonly entry: string;
+  readonly entry: Entry;
   readonly outdir?: string;
-  readonly fixtures?: Readonly<Record<string, string>>;
+  readonly fixtures?: Readonly<Record<string, Entry>>;
   readonly assets?: Dynamic<Readonly<Record<string, string | Uint8Array>>>;
   readonly host?: string;
   readonly icon?: string;
@@ -43,6 +48,7 @@ interface DesktopConfig {
     readonly kind?: "normal" | "panel";
     readonly width?: number;
     readonly height?: number;
+    readonly cornerRadius?: number;
     readonly visible?: boolean;
     readonly hideOnBlur?: boolean;
     readonly background?: "opaque" | "transparent" | "blurred";
@@ -52,7 +58,10 @@ interface DesktopConfig {
 type Dynamic<A> = A | (() => A | PromiseLike<A>);
 ```
 
-Describes an app once. Each target builds into its own folder under `outdir`
+Pass a fully provided declaration from [app](/docs/api/app) to the CLI, or
+use `defineApp` to add build options. Import each fixture and use its
+`entry` so its runtime requirements are checked too. The low-level
+path-based helpers cannot check application services. Each target builds into its own folder under `outdir`
 (default `dist`):
 
 | Target         | Entry           | Output               |
@@ -77,21 +86,29 @@ Describes an app once. Each target builds into its own folder under `outdir`
 - `desktop` sets what the host needs before the script runs. An `accessory`
   activation hides the Dock icon on macOS. A `"panel"` window floats above other
   windows, on every Space, without a title bar. `visible` defaults to `true`.
-  `hideOnBlur` hides the window when it loses the keyboard.
+  `hideOnBlur` hides the window when it loses keyboard focus. On macOS,
+  panels also dismiss on clicks or scrolling in other apps. For a blurred or
+  transparent macOS panel, set `cornerRadius` in points to clip the content
+  and backdrop together and draw a thin rim.
 
 ```ts
-const app = defineApp({
-  name: "Orbit",
-  id: "local.effect-gpui.board",
-  version: "0.1.0",
-  entry: "main.ts",
-  fixtures: { fixture: "test/fixture.ts" },
-  icon: "icon.png",
-  assets: () => ({ "icons/dot.svg": "<svg/>" }),
+import { Effect } from "effect";
+import main from "./main.ts";
+import fixture from "./test/fixture.ts";
+
+const app = Effect.gen(function* () {
+  return defineApp({
+    ...(yield* main),
+    fixtures: { fixture: (yield* fixture).entry },
+    icon: "icon.png",
+    assets: () => ({ "icons/dot.svg": "<svg/>" }),
+  });
 });
 ```
 
-Each build writes `effect-gpui.json` next to `main.js`, with `name`, `id`,
+Pass `app` to `Cli.run` or use `app.pipe(Effect.flatMap(build))` to run a task
+directly. Provide a runtime to the entire declaration or to individual entries
+before yielding them. Each build writes `effect-gpui.json` next to `main.js`, with `name`, `id`,
 `version` and the `desktop` fields.
 
 ## The host executable
@@ -101,10 +118,10 @@ picks the first of:
 
 1. `app.host`;
 2. the `EFFECT_GPUI_HOST` environment variable;
-3. `@effect-gpui/host-<platform>-<arch>/bin/effect-gpui-host`, when that
-   package is installed;
-4. `crates/host/target/release` or `crates/host/target/debug` in this
+3. `crates/host/target/release` or `crates/host/target/debug` in this
    repository;
+4. `@effect-gpui/host-<platform>-<arch>/bin/effect-gpui-host`, when that
+   package is installed;
 5. `effect-gpui-host` on `PATH`.
 
 The matching host ships as an optional dependency. On Windows the executable has an `.exe` extension.
@@ -188,12 +205,16 @@ the app before you distribute it.
 function compile<E, R>(
   entry: string,
   outdir: string,
-  options?: { readonly hot?: boolean; readonly prepare?: Effect<void, E, R> },
+  options?: {
+    readonly hot?: boolean;
+    readonly platform?: Platform.Target;
+    readonly prepare?: Effect<void, E, R>;
+  },
 ): Effect<BuildOutput, BuildError | E, R>;
 ```
 
-Bundles `entry` into `outdir/main.js` as a single browser-targeted ES module
-for effect-gpui-host. The result contains Rolldown’s `output` array and the
+Bundles `entry` into `outdir/main.js` as a single ES module for the selected platform.
+The default target is embedded QuickJS. The result contains Rolldown’s `output` array and the
 list of watched files in `inputs`.
 
 - The `production` export condition is enabled.
@@ -210,7 +231,7 @@ list of watched files in `inputs`.
 function watchCompile<E, R>(
   entry: string,
   outdir: string,
-  options?: { readonly prepare?: Effect<void, E, R> },
+  options?: { readonly platform?: Platform.Target; readonly prepare?: Effect<void, E, R> },
 ): Effect<void, BuildError | E, R | Scope>;
 ```
 

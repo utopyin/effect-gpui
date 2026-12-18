@@ -1,10 +1,10 @@
-import { Effect } from "effect";
+import { Context, Effect } from "effect";
 import { Command, Flag } from "effect/cli";
 import * as Build from "./build.ts";
 
 /**
  * An Effect CLI command for an app with `build`, `dev`, `start`, `check` and
- * `bundle` subcommands. Provide a platform layer to run it, for example
+ * `bundle` subcommands. Provide build services to run it, for example
  * `NodeServices.layer` from `@effect/platform-node`.
  */
 export const command = (app: Build.AppConfig) => {
@@ -54,6 +54,11 @@ export const command = (app: Build.AppConfig) => {
   );
 };
 
-/** Parse the process arguments and run the app command. */
-export const run = (app: Build.AppConfig, options: { readonly version?: string } = {}) =>
-  Command.run(command(app), { version: options.version ?? "0.0.0" }).pipe(Effect.asVoid);
+/** Resolve the application once before running the CLI with build services. */
+export const run = <E>(
+  application: Effect.Effect<Build.AppConfig, E, never>,
+  options: { readonly version?: string } = {},
+) =>
+  Effect.flatMap(application.pipe(Effect.updateContext<never, never>(Context.empty)), (app) =>
+    Command.run(command(app), { version: options.version ?? "0.0.0" }).pipe(Effect.asVoid),
+  );

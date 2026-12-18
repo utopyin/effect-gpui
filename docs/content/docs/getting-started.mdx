@@ -83,21 +83,19 @@ const Counter = Gpui.component({
       ),
 });
 
-export default app(Counter, {});
+export default app({ name: "Counter", main: import.meta.url, component: Counter, props: {} });
 ```
 
 ## Build and run
 
-Describe the app with `defineApp`, then run the ready-made CLI. It needs the
-standard Effect platform services, so provide the layer for your runtime:
+Import the app declaration and run the ready-made CLI. It needs the
+standard build services. The counter needs no application services and uses QuickJS.
 
 ```ts title="build.ts"
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { Effect } from "effect";
-import { defineApp } from "effect-gpui/build";
 import * as Cli from "effect-gpui/cli";
-
-const app = defineApp({ name: "Counter", entry: "main.ts" });
+import app from "./main.ts";
 
 Cli.run(app).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain);
 ```

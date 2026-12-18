@@ -45,10 +45,14 @@ fn main() {
 the stock `effect-gpui-host`. Point the app at it with `host`:
 
 ```ts title="build.ts"
-const app = defineApp({
-  name: "Editor",
-  entry: "main.ts",
-  host: "native/target/release/editor-host",
+import { Effect } from "effect";
+import main from "./main.ts";
+
+const app = Effect.gen(function* () {
+  return defineApp({
+    ...(yield* main),
+    host: "native/target/release/editor-host",
+  });
 });
 ```
 
