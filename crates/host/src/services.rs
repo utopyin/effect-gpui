@@ -64,6 +64,7 @@ impl Services {
                 getrandom::fill(&mut bytes).map_err(|error| error.to_string())?;
                 Ok(Json::String(STANDARD.encode(bytes)))
             }
+            "storage.snapshot" => Ok(json!(*self.session.lock().expect("session poisoned"))),
             "storage.get" => {
                 let key = string(&args, 0)?;
                 let session = self.session.lock().expect("session poisoned");

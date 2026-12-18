@@ -87,7 +87,13 @@ an `.id(...)` and call `window.focus(id)` from the
 pending render:
 
 ```ts
-export default app(Board, {}, (send, restored, window) => ({
-  onEmit: (target) => window.focus(target._tag === "Title" ? "title" : "workspace"),
-}));
+export default app({
+  name: "Board",
+  main: import.meta.url,
+  component: Board,
+  props: {},
+  setup: (send, restored, window) => ({
+    onEmit: (target) => window.focus(target._tag === "Title" ? "title" : "workspace"),
+  }),
+});
 ```

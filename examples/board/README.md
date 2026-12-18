@@ -107,7 +107,7 @@ The app is described once in [client/build.ts](client/build.ts). Run
 ## Test without opening the desktop app
 
 Run `bun run board:check` for a smoke test. effect-gpui-host runs the startup
-view and a second [fixture](test/fixture.ts) with sample issues and no server,
+view and a second [fixture](client/fixture.ts) with sample issues and no server,
 each without a window, and prints their node trees. It fails if either throws
 or renders nothing. It does not check pixels, layout, focus or input events.
 

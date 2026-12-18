@@ -1,6 +1,9 @@
 //! The host process: one GPUI window showing one Effect UI application, with
 //! the JS thread beside it.
 
+#[cfg(target_os = "macos")]
+mod panel;
+
 use std::{
     borrow::Cow,
     cell::{Cell, RefCell},
@@ -35,6 +38,8 @@ pub enum UiMessage {
     Commit(Commit),
     Failed(Option<String>),
     Op(UiOp),
+    #[cfg(target_os = "macos")]
+    DismissPanel(panel::Dismissal),
     /// The app answered the key press or click with this sequence number.
     Answered(u64),
 }
@@ -109,6 +114,10 @@ pub fn run(options: RunOptions) -> Result<(), String> {
 
 fn start(cx: &mut App, config: Config, dir: PathBuf, source: String, watch: bool, registry: Registry) {
     gpui_kit::init(cx);
+    // The component root otherwise paints an opaque surface over the native backdrop.
+    if config.window.background != Background::Opaque {
+        gpui_kit::component::Theme::global_mut(cx).tokens.background = gpui_kit::transparent_black().into();
+    }
     if config.activation == Activation::Accessory {
         cx.set_activation_policy(ActivationPolicy::Accessory);
     }
@@ -131,7 +140,7 @@ fn start(cx: &mut App, config: Config, dir: PathBuf, source: String, watch: bool
         ui: ui.clone(),
         services: services.clone(),
     });
-    let js = JsThread::spawn(source, host);
+    let js = JsThread::configured(source, host, config.runtime, dir.clone());
     set_push(js.sender());
     DESKTOP.with(|desktop| desktop.services.replace(Some(services.clone())));
 
@@ -151,7 +160,17 @@ fn start(cx: &mut App, config: Config, dir: PathBuf, source: String, watch: bool
             #[cfg(target_os = "macos")]
             if panel {
                 window.set_native_titlebar_visibility(false);
+                if config.window.background != Background::Opaque
+                    && let Some(radius) = config.window.corner_radius
+                    && radius > 0.
+                {
+                    panel::round(window, radius);
+                }
             }
+            #[cfg(target_os = "macos")]
+            let native_panel = panel && hide_on_blur && panel::install(window, ui, cx);
+            #[cfg(not(target_os = "macos"))]
+            let native_panel = false;
             let effect = cx.new(|_| EffectView::new(events, registry));
             *view.borrow_mut() = Some(effect.clone());
 
@@ -164,10 +183,12 @@ fn start(cx: &mut App, config: Config, dir: PathBuf, source: String, watch: bool
             })
             .detach();
             cx.new(|cx| {
-                cx.observe_window_activation(window, move |_, window, cx| {
-                    on_activation(window.is_window_active(), hide_on_blur, cx);
-                })
-                .detach();
+                if !native_panel {
+                    cx.observe_window_activation(window, move |_, window, cx| {
+                        on_activation(window.is_window_active(), hide_on_blur, cx);
+                    })
+                    .detach();
+                }
                 gpui_kit::component::Root::new(effect, window, cx)
             })
         }
@@ -184,12 +205,7 @@ fn start(cx: &mut App, config: Config, dir: PathBuf, source: String, watch: bool
     let js = Rc::new(js);
     cx.on_app_quit({
         let js = js.clone();
-        // Run the app's finalizers before the process exits. Disposal has
-        // its own budget, so a stuck finalizer can't hold the quit for long.
-        move |_| {
-            js.shutdown_within_budget();
-            async {}
-        }
+        move |_| js.request_shutdown()
     })
     .detach();
 
@@ -207,6 +223,10 @@ fn start(cx: &mut App, config: Config, dir: PathBuf, source: String, watch: bool
             }
         };
         DESKTOP.with(|desktop| desktop.window.set(Some(handle)));
+        #[cfg(target_os = "macos")]
+        if panel && hide_on_blur && visible {
+            cx.update(show);
+        }
         // GPUI's Linux backends map the window even when show is false.
         #[cfg(target_os = "linux")]
         if !visible {
@@ -226,6 +246,12 @@ fn start(cx: &mut App, config: Config, dir: PathBuf, source: String, watch: bool
                     view.update(cx, |view, cx| view.fail(failure, cx));
                 }
                 UiMessage::Op(op) => run_op(op, cx),
+                #[cfg(target_os = "macos")]
+                UiMessage::DismissPanel(request) => {
+                    if panel::should_dismiss(request) {
+                        hide(cx);
+                    }
+                }
                 UiMessage::Answered(seq) => {
                     let gate = view.read(cx).gate.clone();
                     if gate.borrow_mut().answered(seq) {
@@ -413,7 +439,13 @@ fn with_window(cx: &mut App, f: impl FnOnce(&mut gpui_kit::Window)) {
 fn show(cx: &mut App) {
     let changed = set_visible(true);
     cx.activate(true);
-    with_window(cx, |window| window.activate_window());
+    #[cfg(target_os = "macos")]
+    let handled = panel::set_visible(true);
+    #[cfg(not(target_os = "macos"))]
+    let handled = false;
+    if !handled {
+        with_window(cx, |window| window.activate_window());
+    }
     if changed {
         push(json!({ "type": "window", "visible": true }));
     }
@@ -421,10 +453,12 @@ fn show(cx: &mut App) {
 
 fn hide(cx: &mut App) {
     let changed = set_visible(false);
-    if cfg!(target_os = "macos") {
-        // Hiding the application returns focus to the previous app.
+    #[cfg(target_os = "macos")]
+    if !panel::set_visible(false) {
         cx.hide();
-    } else {
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
         // GPUI's application-level hide is a no-op on Windows and Linux.
         with_window(cx, |window| window.minimize_window());
     }
@@ -445,8 +479,7 @@ fn on_activation(active: bool, hide_on_blur: bool, cx: &mut App) {
         return;
     }
     // Activated while it should be hidden: the platform's launch activation.
-    // Losing the keyboard with `hideOnBlur`: a launcher dismissed by a click
-    // elsewhere.
+    // Losing the keyboard with `hideOnBlur`: dismiss the window.
     if (active && !visible) || (!active && visible && hide_on_blur) {
         cx.spawn(async move |cx| {
             let _ = cx.update(hide);

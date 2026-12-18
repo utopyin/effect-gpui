@@ -6,11 +6,11 @@ description: Runnable apps in the repository.
 Run `bun install` at the repository root. Each example is a private Bun
 workspace with its own `package.json` and a workspace dependency on `effect-gpui`.
 
-| Application                                                                                                                | Open a window      | Check without a window  |
-| -------------------------------------------------------------------------------------------------------------------------- | ------------------ | ----------------------- |
-| [Counter](https://github.com/utopyin/effect-gpui/tree/main/examples/counter) with a shared atom                            | `bun run example`  | `bun run example:check` |
-| [Orbit issue board](https://github.com/utopyin/effect-gpui/tree/main/examples/board) with Effect RPC, Drizzle and Postgres | `bun run board`    | `bun run board:check`   |
-| [Launcher](https://github.com/utopyin/effect-gpui/tree/main/examples/launcher), a panel behind a global shortcut           | `bun run launcher` |                         |
+| Application                                                                                                                | Open a window      | Check without a window   |
+| -------------------------------------------------------------------------------------------------------------------------- | ------------------ | ------------------------ |
+| [Counter](https://github.com/utopyin/effect-gpui/tree/main/examples/counter) with a shared atom                            | `bun run example`  | `bun run example:check`  |
+| [Orbit issue board](https://github.com/utopyin/effect-gpui/tree/main/examples/board) with Effect RPC, Drizzle and Postgres | `bun run board`    | `bun run board:check`    |
+| [Launcher](https://github.com/utopyin/effect-gpui/tree/main/examples/launcher), a macOS app picker with fuzzy search       | `bun run launcher` | `bun run launcher:check` |
 
 The window commands watch client code and hot reload. They need
 effect-gpui-host: run `bun run host` once to build it with Rust 1.100.1. The
@@ -62,11 +62,19 @@ The board shows how to:
 
 ## Launcher
 
-A hidden panel with no Dock icon, toggled by a global shortcut. It sets
+On macOS, press **Option+Space** and type part of an app name. Use the arrow
+keys to select a result, Enter to launch it, or Escape to dismiss the panel.
+The launcher watches the Applications folders and updates results as apps
+are added or removed. It uses Effect’s `FileSystem` for discovery and
+`ChildProcessSpawner` to get icons and open the selected bundle.
+
+In development the panel opens immediately. Packaged launches start hidden.
+Both dismiss on focus loss or when you click or scroll in another app.
+It has no Dock icon. A global shortcut toggles it. It sets
 `desktop: { activation: "accessory", window: { kind: "panel", visible: false,
-hideOnBlur: true } }` in `defineApp`, reads `Desktop.hotkey` and writes
+hideOnBlur: true } }` in `app`, reads `Desktop.hotkey` and writes
 `Desktop.Visible`. See [`effect-gpui/desktop`](/docs/api/desktop).
 
 ```sh
-bun run launcher   # starts hidden; press ctrl+option+cmd+K
+bun run launcher   # opens the panel; press Alt+Space (Option+Space on macOS) to toggle it
 ```
