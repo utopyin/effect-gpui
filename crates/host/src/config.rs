@@ -16,8 +16,18 @@ pub struct Config {
     /// Reverse-DNS identifier, used by the `.app` bundle.
     pub id: Option<String>,
     pub version: Option<String>,
+    pub runtime: Runtime,
     pub activation: Activation,
     pub window: WindowConfig,
+}
+
+#[derive(Debug, Default, Deserialize, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum Runtime {
+    #[default]
+    Quickjs,
+    Node,
+    Bun,
 }
 
 #[derive(Debug, Default, Deserialize, Clone, Copy, PartialEq, Eq)]
@@ -36,6 +46,7 @@ pub struct WindowConfig {
     pub kind: WindowKind,
     pub width: Option<f32>,
     pub height: Option<f32>,
+    pub corner_radius: Option<f32>,
     /// Show the window as soon as it opens.
     pub visible: bool,
     /// Hide the window when it stops being the key window.
@@ -49,6 +60,7 @@ impl Default for WindowConfig {
             kind: WindowKind::Normal,
             width: None,
             height: None,
+            corner_radius: None,
             visible: true,
             hide_on_blur: false,
             background: Background::Opaque,
@@ -96,13 +108,15 @@ mod tests {
     fn reads_the_desktop_config() {
         let config: Config = serde_json::from_str(
             r#"{ "activation": "accessory",
-                 "window": { "kind": "panel", "width": 640, "visible": false, "hideOnBlur": true } }"#,
+                 "window": { "kind": "panel", "width": 640, "cornerRadius": 26,
+                             "visible": false, "hideOnBlur": true } }"#,
         )
         .unwrap();
         assert_eq!(config.activation, Activation::Accessory);
         assert_eq!(config.window.kind, WindowKind::Panel);
         assert!(!config.window.visible && config.window.hide_on_blur);
         assert_eq!(config.window.height, None);
+        assert_eq!(config.window.corner_radius, Some(26.));
     }
 
     #[test]

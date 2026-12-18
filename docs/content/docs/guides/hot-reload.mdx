@@ -54,13 +54,19 @@ The setup callback receives the restored model as its second argument. Use it
 to skip work that should run once per launch, or to put the keyboard back:
 
 ```ts
-export default app(Board, {}, (send, restored, window) => {
-  // Maximize on launch, not on every reload.
-  if (!restored) Effect.runFork(Desktop.maximize);
-  // Put the keyboard back in an open draft.
-  if (restored?.editing) setTimeout(() => window.focus("title"), 0);
+export default app({
+  name: "Board",
+  main: import.meta.url,
+  component: Board,
+  props: {},
+  setup: (send, restored, window) => {
+    // Maximize on launch, not on every reload.
+    if (!restored) Effect.runFork(Desktop.maximize);
+    // Put the keyboard back in an open draft.
+    if (restored?.editing) setTimeout(() => window.focus("title"), 0);
 
-  return {};
+    return {};
+  },
 });
 ```
 

@@ -9,9 +9,10 @@ use std::{
     cell::RefCell,
     collections::HashMap,
     rc::Rc,
-    sync::mpsc::Sender,
+    sync::{Arc, mpsc::Sender},
 };
 
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use gpui_kit::{
     AnyElement, App, AppContext as _, Bounds, ClickEvent, Context, ElementId, Entity, FocusHandle, InteractiveElement,
     IntoElement, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, MouseButton, MouseDownEvent,
@@ -59,6 +60,7 @@ pub struct EffectView {
     events: Sender<Message>,
     registry: Rc<Registry>,
     inputs: HashMap<NodeId, Controlled>,
+    inline_images: HashMap<NodeId, Arc<gpui_kit::Image>>,
     focus: HashMap<NodeId, FocusHandle>,
     /// Laid-out bounds of nodes with pointer handlers, for `local_position`.
     bounds: Rc<RefCell<HashMap<NodeId, Bounds<Pixels>>>>,
@@ -88,6 +90,7 @@ impl EffectView {
             events,
             registry,
             inputs: HashMap::new(),
+            inline_images: HashMap::new(),
             focus: HashMap::new(),
             bounds: Rc::default(),
             gate: Gate::default(),
@@ -109,6 +112,7 @@ impl EffectView {
             self.nodes.clear();
             self.root.clear();
             self.inputs.clear();
+            self.inline_images.clear();
             self.focus.clear();
             self.bounds.borrow_mut().clear();
         }
@@ -116,6 +120,7 @@ impl EffectView {
         for id in &commit.drop {
             self.nodes.remove(id);
             self.inputs.remove(id);
+            self.inline_images.remove(id);
             self.focus.remove(id);
             self.bounds.borrow_mut().remove(id);
         }
@@ -124,6 +129,19 @@ impl EffectView {
         for record in commit.upsert {
             if record.tag == "input" {
                 inputs.push(record.id);
+            }
+            // Decode inline PNGs when the source changes, not on every frame.
+            if record.tag == "img" {
+                let src = record.string("src");
+                if src != self.nodes.get(&record.id).and_then(|old| old.string("src")) {
+                    self.inline_images.remove(&record.id);
+                    if let Some(data) = src.and_then(|s| s.strip_prefix("data:image/png;base64,"))
+                        && let Ok(bytes) = STANDARD.decode(data)
+                    {
+                        let image = gpui_kit::Image::from_bytes(gpui_kit::ImageFormat::Png, bytes);
+                        self.inline_images.insert(record.id, Arc::new(image));
+                    }
+                }
             }
             self.nodes.insert(record.id, record);
         }
@@ -371,8 +389,15 @@ impl EffectView {
                 style::apply(svg().path(path), &record.style).into_any_element()
             }
             "img" => {
-                let source = record.string("src").unwrap_or_default().to_string();
-                style::apply(img(source), &record.style).into_any_element()
+                let source = record.string("src").unwrap_or_default();
+                let image = match self.inline_images.get(&id) {
+                    Some(image) => img(image.clone()),
+                    None if source.starts_with("data:image/png;base64,") => {
+                        return style::apply(div(), &record.style).into_any_element();
+                    }
+                    None => img(source),
+                };
+                style::apply(image, &record.style).into_any_element()
             }
             tag => match self.registry.get(tag) {
                 Some(factory) => factory(

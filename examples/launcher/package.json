@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "bun --conditions=effect-gpui-source build.ts build",
-    "check": "bun --conditions=effect-gpui-source build.ts check --print-tree",
+    "check": "bun --conditions=effect-gpui-source build.ts check",
     "dev": "bun --conditions=effect-gpui-source build.ts dev",
     "start": "bun --conditions=effect-gpui-source build.ts start"
   },
@@ -13,6 +13,6 @@
     "effect-gpui": "workspace:*"
   },
   "devDependencies": {
-    "@effect/platform-node": "~4.2.0"
+    "@effect/platform-bun": "~4.2.0"
   }
 }

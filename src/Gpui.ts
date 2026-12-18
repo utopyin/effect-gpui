@@ -298,7 +298,7 @@ export class Element<Msg, R, T extends Tag> extends View.ContainerBuilder<
     return this.prop("path", path);
   }
 
-  /** An image's path in the app folder, or a URL. */
+  /** An app asset path, URL, or base64 PNG data URI. */
   src(this: T extends "img" ? this : never, src: string): this {
     return this.prop("src", src);
   }

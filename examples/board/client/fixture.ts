@@ -1,9 +1,9 @@
 import { Effect } from "effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { app } from "effect-gpui/app";
-import { session } from "../client/editor.ts";
-import { setup } from "../client/main.ts";
-import { makeBoard } from "../client/view.ts";
+import { session } from "./editor.ts";
+import { setup } from "./main.ts";
+import { makeBoard } from "./view.ts";
 import type { Change, Task } from "../rpc.ts";
 
 const tasks: ReadonlyArray<Task> = [
@@ -82,27 +82,33 @@ const Fixture = makeBoard(issues, changes);
 
 // The board on fixed issues, with no server. It logs what a native run
 // should observe: dialogs, drafts, focus and moves.
-export default app(Fixture, {}, (send, restored, window) => {
-  const board = setup(send, restored, window);
-  let dialog = "Editor closed";
+export default app({
+  name: "Fixture",
+  main: import.meta.url,
+  component: Fixture,
+  props: {},
+  setup: (send, restored, window) => {
+    const board = setup(send, restored, window);
+    let dialog = "Editor closed";
 
-  board.registry.subscribe(session, ({ draft, deleting }) => {
-    const next =
-      deleting !== null
-        ? "Confirming deletion"
-        : draft
-          ? `Editing ${draft.id === null ? "a new issue" : `ENG-${draft.id}`}`
-          : "Editor closed";
+    board.registry.subscribe(session, ({ draft, deleting }) => {
+      const next =
+        deleting !== null
+          ? "Confirming deletion"
+          : draft
+            ? `Editing ${draft.id === null ? "a new issue" : `ENG-${draft.id}`}`
+            : "Editor closed";
 
-    if (next !== dialog) console.log(next);
-    dialog = next;
-  });
+      if (next !== dialog) console.log(next);
+      dialog = next;
+    });
 
-  return {
-    ...board,
-    onEmit(target) {
-      board.onEmit(target);
-      console.log(target._tag === "Workspace" ? "Workspace focused" : "Title focused");
-    },
-  };
+    return {
+      ...board,
+      onEmit(target) {
+        board.onEmit(target);
+        console.log(target._tag === "Workspace" ? "Workspace focused" : "Title focused");
+      },
+    };
+  },
 });

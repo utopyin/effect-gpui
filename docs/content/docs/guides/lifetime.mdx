@@ -3,7 +3,7 @@ title: Mounting and lifetime
 description: Props, per-window setup, outputs and disposal.
 ---
 
-`app(Component, props, setup)` from `effect-gpui/app` registers the window's
+`app({ name, main, component, props, setup })` from `effect-gpui/app` registers the window's
 root component. Default-export it from the entry module. Pass plain initial
 props.
 
@@ -21,14 +21,20 @@ Pass a function as the third argument to run code once per mount, before the
 first render. It returns the options above.
 
 ```ts
-export default app(Board, {}, (send, restored, window) => {
-  const registry = AtomRegistry.make();
+export default app({
+  name: "Board",
+  main: import.meta.url,
+  component: Board,
+  props: {},
+  setup: (send, restored, window) => {
+    const registry = AtomRegistry.make();
 
-  return {
-    registry,
-    onEmit: (target) => window.focus(target._tag === "Title" ? "title" : "workspace"),
-    onDispose: () => registry.dispose(),
-  };
+    return {
+      registry,
+      onEmit: (target) => window.focus(target._tag === "Title" ? "title" : "workspace"),
+      onDispose: () => registry.dispose(),
+    };
+  },
 });
 ```
 
@@ -40,7 +46,12 @@ export default app(Board, {}, (send, restored, window) => {
 
 ## The JS runtime
 
-The app runs in QuickJS on a thread of its own, never on the UI thread. It's
+With a [Bun or Node platform layer](/docs/api/cli#choosing-a-runtime),
+the host starts the application in a child process. The engine provides
+its own timers, networking and filesystem APIs. Hot reload replaces the
+process and restores the session snapshot.
+
+The default QuickJS engine runs on a separate thread. It's
 an interpreter with no JIT. There is no DOM. The host provides:
 
 - `console`, `setTimeout`, `setInterval`, `setImmediate`, `queueMicrotask`

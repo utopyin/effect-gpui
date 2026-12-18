@@ -61,4 +61,4 @@ const Counter = Gpui.component({
   },
 });
 
-export default app(Counter, {});
+export default app({ name: "Counter", main: import.meta.url, component: Counter, props: {} });

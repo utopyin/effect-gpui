@@ -27,6 +27,7 @@ export const stageBundle = Effect.fnUntraced(function* (options: {
   readonly platform: NodeJS.Platform;
   readonly displayName: string;
   readonly host: string;
+  readonly runtime?: { readonly name: "node" | "bun"; readonly binary: string };
   readonly source: string;
   readonly out: string;
 }) {
@@ -47,6 +48,11 @@ export const stageBundle = Effect.fnUntraced(function* (options: {
   else if (platform === "win32") executable += ".exe";
   else if (name.toLowerCase() === "app") executable = "effect-gpui-app";
 
+  const suffix = platform === "win32" ? ".exe" : "";
+  const runtimeFile = options.runtime && `effect-gpui-${options.runtime.name}${suffix}`;
+
+  if (executable.toLowerCase() === runtimeFile) executable = `effect-gpui-app${suffix}`;
+
   const destination = path.join(bin, executable);
 
   yield* fs.remove(out, { recursive: true, force: true });
@@ -55,6 +61,14 @@ export const stageBundle = Effect.fnUntraced(function* (options: {
   yield* fs.copyFile(host, destination);
 
   if (platform !== "win32") yield* fs.chmod(destination, 0o755);
+
+  if (options.runtime && runtimeFile) {
+    const runtime = path.join(bin, runtimeFile);
+
+    yield* fs.copyFile(options.runtime.binary, runtime);
+
+    if (platform !== "win32") yield* fs.chmod(runtime, 0o755);
+  }
 
   return { app, name, executable, contents };
 });

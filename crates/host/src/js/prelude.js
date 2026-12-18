@@ -586,6 +586,17 @@
   g.__runtime = {
     native: true,
     session: native.session,
+    async boot(evaluated) {
+      await evaluated;
+      const app = g.__runtime.app;
+
+      if (!app)
+        throw new Error(
+          "The bundle did not register an application. Default-export `app(...)` from the entry.",
+        );
+
+      if (!app.disposed) await app.start();
+    },
     runTimers: runTimers,
     settle: settle,
     call: call,
