@@ -159,13 +159,17 @@ pub struct Headless {
 
 impl Headless {
     pub fn start(source: String) -> Self {
+        Self::configured(source, Default::default(), Default::default())
+    }
+
+    pub fn configured(source: String, config: crate::config::Config, dir: std::path::PathBuf) -> Self {
         let (sender, updates) = mpsc::channel();
         let host = Arc::new(CheckHost {
             updates: Mutex::new(sender),
-            services: Services::new(true, |_| {}),
+            services: Services::new(config.window.visible, |_| {}),
         });
         Self {
-            js: JsThread::spawn(source, host),
+            js: JsThread::configured(source, host, config.runtime, dir),
             updates,
             tree: Tree::default(),
             failure: None,
@@ -175,10 +179,19 @@ impl Headless {
     /// Applies updates until none arrives for `quiet`, or `limit` passes.
     /// Answers whether anything arrived.
     pub fn settle(&mut self, quiet: Duration, limit: Duration) -> bool {
+        self.wait(quiet, limit, false)
+    }
+
+    fn wait(&mut self, quiet: Duration, limit: Duration, wait_for_render: bool) -> bool {
         let until = Instant::now() + limit;
         let mut any = false;
         loop {
-            let wait = quiet.min(until.saturating_duration_since(Instant::now()));
+            let remaining = until.saturating_duration_since(Instant::now());
+            let wait = if wait_for_render && self.tree.root.is_empty() && self.failure.is_none() {
+                remaining
+            } else {
+                quiet.min(remaining)
+            };
             match self.updates.recv_timeout(wait) {
                 Ok(Update::Commit(commit)) => {
                     any = true;
@@ -215,8 +228,9 @@ pub fn run(dir: &Path, print_tree: bool) -> Result<(), String> {
     let source = std::fs::read_to_string(&entry).map_err(|error| format!("{}: {error}", entry.display()))?;
     let trace = std::env::var_os("EFFECT_GPUI_TRACE").is_some();
     let started = Instant::now();
-    let mut app = Headless::start(source);
-    app.settle(Duration::from_millis(300), Duration::from_secs(20));
+    let config = crate::config::Config::read(dir)?;
+    let mut app = Headless::configured(source, config, dir.canonicalize().map_err(|error| error.to_string())?);
+    app.wait(Duration::from_millis(300), Duration::from_secs(20), true);
     if trace {
         eprintln!("[effect-gpui] settled in {:?}", started.elapsed());
     }

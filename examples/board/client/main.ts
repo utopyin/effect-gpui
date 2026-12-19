@@ -35,4 +35,12 @@ export function setup(
   };
 }
 
-export default app(Board, {}, setup);
+export default app({
+  name: "Orbit",
+  main: import.meta.url,
+  component: Board,
+  props: {},
+  setup,
+  id: "local.effect-gpui.board",
+  version: "0.1.0",
+});

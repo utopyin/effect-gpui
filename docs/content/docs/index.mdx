@@ -4,8 +4,7 @@ description: Native desktop apps with Effect UI and Effect Atom, drawn by GPUI.
 ---
 
 effect-gpui builds native desktop apps with [Effect UI](https://ui.effect.website/)
-and [GPUI](https://gpui.rs/). Your app runs in QuickJS inside
-effect-gpui-host, a Rust binary that draws it with GPUI. Effect handles
+and [GPUI](https://gpui.rs/). The [platform layer](/docs/api/cli#choosing-a-runtime) selects embedded QuickJS, Bun or Node.js. Effect handles
 components, keyed updates and atom subscriptions. The host turns each committed
 update into native GPUI elements.
 
@@ -18,7 +17,7 @@ update into native GPUI elements.
 1. You define components with `Gpui.component`. Each one has a model, a message
    schema, an `update` function and a `view`.
 2. `effect-gpui/build` bundles the entry with Rolldown into one `main.js`.
-3. effect-gpui-host evaluates that bundle in QuickJS on a thread of its own.
+3. effect-gpui-host starts the bundle on a QuickJS thread or in a child process.
    `app()` from `effect-gpui/app` mounts the root component there.
 4. At the end of each Effect UI flush, `GpuiHost` sends the records of the
    nodes that changed to the UI thread as JSON.

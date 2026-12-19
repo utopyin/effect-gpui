@@ -32,8 +32,14 @@
         "@effect-gpui/host-win32-x64": "0.5.1",
       },
       "peerDependencies": {
+        "@effect/platform-bun": "~4.2.0",
+        "@effect/platform-node": "~4.2.0",
         "effect": "~4.2.0",
       },
+      "optionalPeers": [
+        "@effect/platform-bun",
+        "@effect/platform-node",
+      ],
     },
     "docs": {
       "name": "@effect-gpui/docs",
@@ -128,7 +134,7 @@
         "effect-gpui": "workspace:*",
       },
       "devDependencies": {
-        "@effect/platform-node": "~4.2.0",
+        "@effect/platform-bun": "~4.2.0",
       },
     },
     "packages/host-darwin-arm64": {

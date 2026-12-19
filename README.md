@@ -18,8 +18,8 @@
 ---
 
 effect-gpui renders [Effect UI](https://ui.effect.website/) components as
-native GPUI views. Your app runs in QuickJS inside effect-gpui-host, a Rust
-binary in [`crates/host`](crates/host). Effect handles components, keyed
+native GPUI views. Your app runs in embedded QuickJS by default, or in a
+Bun or Node.js child process managed by the [Rust host](crates/host). Effect handles components, keyed
 updates and atom subscriptions on a JS thread. Each committed update crosses
 to the UI thread as node records, and GPUI draws them.
 
@@ -48,6 +48,35 @@ For a custom host, build from the matching release with
 `bun install` and `bun run host` (rustup and Rust 1.100.1). Set
 `EFFECT_GPUI_HOST` or `host` in `defineApp` to the resulting
 `crates/host/target/release/effect-gpui-host` binary.
+
+## Application runtimes
+
+Provide the runtime layer to the app declaration and the build services to the CLI.
+The [launcher](examples/launcher) uses Bun to read the filesystem.
+
+```ts
+import { Effect } from "effect";
+import { NodeRuntime, NodeServices } from "@effect/platform-node";
+import * as BunPlatform from "effect-gpui/bun";
+import * as Cli from "effect-gpui/cli";
+import app from "./main.ts";
+
+const application = app.pipe(Effect.provide(BunPlatform.layer));
+
+Cli.run(application).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain);
+```
+
+Install `@effect/platform-bun@~4.2.0` for Bun, or use `effect-gpui/node`
+with `@effect/platform-node@~4.2.0` for Node.js. The chosen executable must
+be on PATH during development. The bundle command includes it with the app.
+Import `app` from `effect-gpui/app` to use the selected services in
+the root component or its initial props Effect without providing them again.
+Apps with no platform requirements default to QuickJS. The CLI layer only supplies build services.
+Use [`Platform.make`](docs/content/docs/api/cli.mdx#custom-application-services)
+to supply your own application layer. Its output determines which services
+the app can require.
+See [runtime selection](docs/content/docs/api/cli.mdx#choosing-a-runtime)
+for custom layers and process boundaries.
 
 ## Quick start
 
@@ -81,17 +110,15 @@ const Counter = Gpui.component({
       ),
 });
 
-export default app(Counter, {});
+export default app({ name: "Counter", main: import.meta.url, component: Counter, props: {} });
 ```
 
 ```ts
 // build.ts
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { Effect } from "effect";
-import { defineApp } from "effect-gpui/build";
 import * as Cli from "effect-gpui/cli";
-
-const app = defineApp({ name: "Counter", entry: "main.ts" });
+import app from "./main.ts";
 
 Cli.run(app).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain);
 ```
@@ -108,11 +135,11 @@ bun build.ts bundle  # portable folder on Linux and Windows, .app and .dmg on ma
 
 <img src="examples/board/board.png" alt="Orbit issue board" width="720">
 
-| Application                                                                         | Open a window      | Check without a window  |
-| ----------------------------------------------------------------------------------- | ------------------ | ----------------------- |
-| [Counter](examples/counter/main.ts) with a shared atom                              | `bun run example`  | `bun run example:check` |
-| [Orbit issue board](examples/board/README.md) with Effect RPC, Drizzle and Postgres | `bun run board`    | `bun run board:check`   |
-| [Launcher](examples/launcher/README.md), a panel behind a global shortcut           | `bun run launcher` |                         |
+| Application                                                                         | Open a window      | Check without a window   |
+| ----------------------------------------------------------------------------------- | ------------------ | ------------------------ |
+| [Counter](examples/counter/main.ts) with a shared atom                              | `bun run example`  | `bun run example:check`  |
+| [Orbit issue board](examples/board/README.md) with Effect RPC, Drizzle and Postgres | `bun run board`    | `bun run board:check`    |
+| [Launcher](examples/launcher/README.md), a macOS app picker with fuzzy search       | `bun run launcher` | `bun run launcher:check` |
 
 Run `bun install` and `bun run host` at the repository root first. The board
 needs Docker. The checks need no window and no database.

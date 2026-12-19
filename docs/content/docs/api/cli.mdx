@@ -17,11 +17,15 @@ import { Effect } from "effect";
 import { defineApp } from "effect-gpui/build";
 import * as Cli from "effect-gpui/cli";
 
-const app = defineApp({
-  name: "Orbit",
-  entry: "main.ts",
-  fixtures: { fixture: "test/fixture.ts" },
-  icon: "icon.png",
+import main from "./main.ts";
+import fixture from "./test/fixture.ts";
+
+const app = Effect.gen(function* () {
+  return defineApp({
+    ...(yield* main),
+    fixtures: { fixture: (yield* fixture).entry },
+    icon: "icon.png",
+  });
 });
 
 Cli.run(app, { version: "0.1.0" }).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain);
@@ -29,9 +33,98 @@ Cli.run(app, { version: "0.1.0" }).pipe(Effect.provide(NodeServices.layer), Node
 
 ## Choosing a runtime
 
-The example uses Node-compatible APIs, so you can run the same script with
-Bun or a version of Node.js that supports TypeScript. The desktop app itself
-runs in QuickJS inside the host.
+The application and CLI are separate Effects. Provide the application platform
+to `main` before passing it to `Cli.run`. Then provide build services and
+choose a runner for the CLI. This example builds a Bun app using Node services.
+
+```ts
+import { Effect } from "effect";
+import { NodeRuntime, NodeServices } from "@effect/platform-node";
+import * as BunPlatform from "effect-gpui/bun";
+import * as Cli from "effect-gpui/cli";
+import main from "./main.ts";
+
+const application = main.pipe(Effect.provide(BunPlatform.layer));
+
+Cli.run(application).pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain);
+```
+
+| Platform layer               | Application engine | Install alongside Effect       |
+| ---------------------------- | ------------------ | ------------------------------ |
+| `effect-gpui/bun` → `layer`  | Bun                | `@effect/platform-bun@~4.2.0`  |
+| `effect-gpui/node` → `layer` | Node.js            | `@effect/platform-node@~4.2.0` |
+| No application layer         | Embedded QuickJS   | Your existing build platform   |
+
+The app declaration captures its engine and services module when the CLI
+evaluates it. The CLI never builds the application layer. The host builds
+it once per mount. An app with no runtime requirements can use QuickJS
+implicitly or select `Platform.quickJS` from `effect-gpui/platform`.
+
+Type-check both modules together. An app requiring `FileSystem` still needs
+`Runtime<FileSystem>` when the CLI has its own filesystem. TypeScript rejects
+an unresolved declaration at `Cli.run`. Running `bun build.ts check` renders
+the app and does not run TypeScript.
+
+Bun and Node apps have the operating system access
+of the user running the app. Use trusted code. The renderer reserves stdin
+for events and forwards ordinary stdout lines to stderr.
+
+Development and headless checks look up `bun` or `node` on PATH. Packaging
+copies the selected executable next to the host. Use a standalone runtime
+distribution for packaging. Native addons, shared libraries and other
+external files may need separate packaging. Rolldown bundles the entry and
+leaves runtime built-ins such as `node:fs` and Bun's `bun:sqlite` to the engine.
+
+## Custom application services
+
+Compose services with Effect before selecting the runtime. For example, a
+QuickJS app can use a custom greeting and Effect’s portable path operations.
+
+```ts title="greeting.ts"
+import { Context } from "effect";
+
+export class Greeting extends Context.Service<Greeting, string>()("Greeting") {}
+```
+
+```ts title="platform.ts"
+import { Layer, Path } from "effect";
+import * as Platform from "effect-gpui/platform";
+import { Greeting } from "./greeting.ts";
+
+export const { services, layer } = Platform.make({
+  main: import.meta.url,
+  engine: "quickjs",
+  services: Layer.merge(Path.layer, Layer.succeed(Greeting, "hello")),
+});
+```
+
+```ts title="build.ts"
+import { NodeRuntime, NodeServices } from "@effect/platform-node";
+import { Effect } from "effect";
+import * as Cli from "effect-gpui/cli";
+import main from "./main.ts";
+import * as Custom from "./platform.ts";
+
+Cli.run(main.pipe(Effect.provide(Custom.layer))).pipe(
+  Effect.provide(NodeServices.layer),
+  NodeRuntime.runMain,
+);
+```
+
+The app imports `Greeting` from `./greeting.ts` and can use `yield* Greeting`
+in its props Effect. TypeScript infers the available services from `services`.
+This platform cannot run an app requiring `FileSystem`, even though the
+build runs on Node.
+
+Keep the platform module separate from the CLI. Rolldown imports its named
+`services` export into the application bundle. Both processes evaluate the
+module, so keep resource acquisition inside the layer. The app builds the
+layer once per mount and releases it on reload or quit.
+
+Each entry captures its own runtime, including fixtures. The stock host supports `quickjs`, `bun` and
+`node`. QuickJS needs synchronous startup. For a Node app with additional
+services, set `engine` to `"node"` and compose `NodeServices.layer` with
+your own layer using `Layer.merge` or `Layer.provideMerge`.
 
 ## Subcommands
 
@@ -52,19 +145,19 @@ Each one runs the matching task from [`effect-gpui/build`](/docs/api/build).
 function command(app: AppConfig): Command<...>;
 ```
 
-Returns the command itself, named after the app. Use it to add your own
+Takes a resolved app config and returns the command, named after the app. Use it to add your own
 subcommands or to run it with `Command.runWith` in tests.
 
 ## run
 
 ```ts
-function run(
-  app: AppConfig,
+function run<E>(
+  application: Effect<AppConfig, E, never>,
   options?: { readonly version?: string },
-): Effect<void, CliError | BuildError | PlatformError, Command.Environment>;
+): Effect<void, E | CliError | BuildError | PlatformError, Command.Environment>;
 ```
 
-Parses the process arguments and runs `command(app)`. `version` is printed by
+Resolves the app declaration once, parses the process arguments and runs `command(app)`. `version` is printed by
 `--version`.
 
 ## effect-gpui-host

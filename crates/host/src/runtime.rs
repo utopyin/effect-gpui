@@ -68,6 +68,8 @@ pub enum Message {
     Push(Json),
     /// Evaluate a new bundle in a fresh runtime, keeping the session storage.
     Reload(String),
+    /// An external engine record or EOF, tagged with the originating session.
+    Frame(u64, Option<String>),
     Shutdown,
 }
 
@@ -98,6 +100,15 @@ pub struct JsThread {
 
 impl JsThread {
     pub fn spawn(source: String, host: Arc<dyn Host>) -> Self {
+        Self::configured(source, host, Default::default(), Default::default())
+    }
+
+    pub fn configured(
+        source: String,
+        host: Arc<dyn Host>,
+        runtime: crate::config::Runtime,
+        dir: std::path::PathBuf,
+    ) -> Self {
         let (inbox, receiver) = mpsc::channel();
         let (done, finished) = mpsc::channel();
         let sender = inbox.clone();
@@ -105,7 +116,12 @@ impl JsThread {
             .name("effect-js".into())
             .stack_size(STACK_SIZE + 1024 * 1024)
             .spawn(move || {
-                run(source, host, sender, receiver);
+                use crate::config::Runtime;
+                match runtime {
+                    Runtime::Quickjs => run(source, host, sender, receiver),
+                    Runtime::Node => crate::process::run("node", &dir, host, sender, receiver),
+                    Runtime::Bun => crate::process::run("bun", &dir, host, sender, receiver),
+                }
                 let _ = done.send(());
             })
             .expect("failed to start the JS thread");
@@ -170,6 +186,7 @@ fn run(source: String, host: Arc<dyn Host>, inbox: Sender<Message>, receiver: Re
         };
 
         match message {
+            Message::Frame(..) => unreachable!("external runtime frame in QuickJS"),
             Message::Event(event) => {
                 if let Some(session) = &mut session {
                     session.dispatch(&event);

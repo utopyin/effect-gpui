@@ -25,6 +25,7 @@ import {
   Stream,
 } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as Platform from "./platform.ts";
 import { hostPackage, stageBundle } from "./packaging.ts";
 
 /** A bundle, a hook or a host command failed. */
@@ -40,6 +41,7 @@ const attempt = <A>(message: string, evaluate: () => PromiseLike<A>) =>
 // Compiling one entry
 
 export interface CompileOptions<E = never, R = never> {
+  readonly platform?: Platform.Target;
   /** Enable state restoration in a bundle run with `effect-gpui-host run --watch`. */
   readonly hot?: boolean;
   /** Generate the app config and any assets before publishing the entry. */
@@ -56,12 +58,31 @@ export const compile = Effect.fn("compile")(function* <E = never, R = never>(
   outdir: string,
   options: CompileOptions<E, R> = {},
 ): Effect.fn.Return<BuildOutput, BuildError | E, R> {
+  const { engine: runtime, services } = options.platform ?? Platform.embedded;
+
   const result = yield* attempt(`Failed to bundle ${entry}`, async () => {
+    const module = services.module.startsWith("file:")
+      ? fileURLToPath(services.module)
+      : services.module;
+
     const bundle = await rolldown({
       input: resolve(entry),
-      platform: "browser",
-      resolve: { conditionNames: ["effect-gpui-source", "production"] },
-      transform: { define: { __EFFECT_GPUI_HOT__: String(options.hot === true) } },
+      platform: runtime === "quickjs" ? "browser" : "node",
+      external: runtime === "bun" ? [/^bun($|:)/] : [],
+      resolve: {
+        conditionNames: [
+          "effect-gpui-source",
+          "production",
+          runtime === "quickjs" ? "browser" : runtime,
+        ],
+      },
+      transform: {
+        inject: { __EFFECT_GPUI_LAYER__: [module, services.export] },
+        define: {
+          __EFFECT_GPUI_HOT__: String(options.hot === true),
+          __EFFECT_GPUI_ASYNC__: String(runtime !== "quickjs"),
+        },
+      },
       onLog(level, log, handler) {
         if (log.code === "UNRESOLVED_IMPORT") throw new Error(log.message);
         handler(level, log);
@@ -175,6 +196,8 @@ export interface DesktopConfig {
     readonly kind?: "normal" | "panel";
     readonly width?: number;
     readonly height?: number;
+    /** Native corner radius in points for macOS panels with a translucent background. */
+    readonly cornerRadius?: number;
     /** Show the window on launch. Defaults to `true`. */
     readonly visible?: boolean;
     /** Hide the window when it loses the keyboard. */
@@ -186,6 +209,12 @@ export interface DesktopConfig {
 /** A value, or a function that computes it again for every build. */
 export type Dynamic<A> = A | (() => A | PromiseLike<A>);
 
+/** The app declaration captures its target before the build starts. */
+export interface Entry {
+  readonly url: string;
+  readonly platform: Platform.Target;
+}
+
 export interface AppConfig {
   /** Display name for the window and packaged application. */
   readonly name: string;
@@ -194,18 +223,17 @@ export interface AppConfig {
   /** The bundle version. Defaults to `0.0.0`. */
   readonly version?: string;
   /** The app entry, built into `<outdir>/app` and `<outdir>/dev`. */
-  readonly entry: string;
+  readonly entry: Entry;
   /** Output root. Defaults to `dist`. */
   readonly outdir?: string;
   /** Extra entries, each built into `<outdir>/<name>` and checked by `check`. */
-  readonly fixtures?: Readonly<Record<string, string>>;
+  readonly fixtures?: Readonly<Record<string, Entry>>;
   /** Extra files by path relative to the output folder, such as icons. */
   readonly assets?: Dynamic<Readonly<Record<string, string | Uint8Array>>>;
   /**
    * The effect-gpui-host executable, for a host you built with your own
-   * native elements. Otherwise `EFFECT_GPUI_HOST`, the installed
-   * `@effect-gpui/host-<platform>-<arch>` package, a host built in this
-   * repository, then `effect-gpui-host` on `PATH`.
+   * native elements. Otherwise `EFFECT_GPUI_HOST`, a host built in this
+   * repository, the installed `@effect-gpui/host-<platform>-<arch>` package, then `effect-gpui-host` on `PATH`.
    */
   readonly host?: string;
   /** A square PNG used as the `.app` icon. */
@@ -248,10 +276,21 @@ export const hostConfig = (app: AppConfig) => ({
   ...app.desktop,
 });
 
-const prepareApp = Effect.fnUntraced(function* (app: AppConfig, outdir: string) {
+const prepareApp = Effect.fnUntraced(function* (
+  app: AppConfig,
+  outdir: string,
+  platform: Platform.Target,
+) {
   const path = yield* Path.Path;
 
-  const json = yield* Schema.encodeEffect(ConfigJson)(hostConfig(app)).pipe(
+  const { engine: runtime } = platform;
+  const config = runtime === "quickjs" ? hostConfig(app) : { ...hostConfig(app), runtime };
+
+  if (runtime !== "quickjs") {
+    yield* writeIfChanged(path.join(outdir, "package.json"), '{"type":"module"}');
+  }
+
+  const json = yield* Schema.encodeEffect(ConfigJson)(config).pipe(
     Effect.mapError(
       (cause) => new BuildError({ message: "The app config isn't valid JSON", cause }),
     ),
@@ -270,29 +309,29 @@ const prepareApp = Effect.fnUntraced(function* (app: AppConfig, outdir: string) 
 
 const resolveTarget = Effect.fnUntraced(function* (app: AppConfig, target: Target) {
   const path = yield* Path.Path;
+
   const entry = target === "app" || target === "dev" ? app.entry : app.fixtures?.[target];
 
   if (entry === undefined) return yield* new BuildError({ message: `Unknown target ${target}` });
 
-  return { entry, outdir: path.resolve(app.outdir ?? "dist", target) };
+  const { url, platform } = entry;
+
+  return {
+    platform,
+    entry: fileURLToPath(url),
+    outdir: path.resolve(app.outdir ?? "dist", target),
+  };
 });
 
 /**
- * The host executable: the app's own, `EFFECT_GPUI_HOST`, the prebuilt
- * package for this platform, a build in this repository, then the PATH.
+ * The host executable: the app's own, `EFFECT_GPUI_HOST`, a local
+ * build in this repository, the prebuilt package for this platform, then the PATH.
  */
 export const hostBinary = (app?: AppConfig): string => {
   if (app?.host) return app.host;
   if (process.env.EFFECT_GPUI_HOST) return process.env.EFFECT_GPUI_HOST;
 
   const { file, specifier } = hostPackage(process.platform, process.arch);
-
-  try {
-    const installed = fileURLToPath(import.meta.resolve(specifier));
-    if (existsSync(installed)) return installed;
-  } catch {
-    // Not installed: fall through to a local build.
-  }
 
   for (const profile of ["release", "debug"]) {
     const local = fileURLToPath(
@@ -302,6 +341,17 @@ export const hostBinary = (app?: AppConfig): string => {
     if (existsSync(local)) return local;
   }
 
+  try {
+    const installed = fileURLToPath(import.meta.resolve(specifier));
+    if (existsSync(installed)) return installed;
+  } catch {
+    // Not installed: fall through to PATH.
+  }
+
+  return executableOnPath(file) ?? file;
+};
+
+function executableOnPath(file: string) {
   for (const dir of process.env.PATH?.split(delimiter) ?? []) {
     const candidate = resolve(dir, file);
 
@@ -313,8 +363,14 @@ export const hostBinary = (app?: AppConfig): string => {
     }
   }
 
-  return file;
-};
+  return undefined;
+}
+
+function runtimeBinary(runtime: "bun" | "node") {
+  const running = process.versions.bun ? "bun" : "node";
+  if (runtime === running) return process.execPath;
+  return executableOnPath(runtime + (process.platform === "win32" ? ".exe" : ""));
+}
 
 /** Run a command with inherited stdio and fail unless it exits with 0. */
 export const exec = Effect.fnUntraced(function* (
@@ -345,9 +401,14 @@ export interface BuildAppOptions {
 
 /** Build a target with its config and assets. Returns its output folder. */
 export const build = Effect.fn("build")(function* (app: AppConfig, options: BuildAppOptions = {}) {
-  const { entry, outdir } = yield* resolveTarget(app, options.target ?? "app");
+  const { entry, outdir, platform } = yield* resolveTarget(app, options.target ?? "app");
 
-  yield* compile(entry, outdir, { hot: options.hot, prepare: prepareApp(app, outdir) });
+  yield* compile(entry, outdir, {
+    hot: options.hot,
+    platform,
+    prepare: prepareApp(app, outdir, platform),
+  });
+
   yield* Console.log(`Built ${entry} in ${outdir}`);
 
   return outdir;
@@ -355,9 +416,9 @@ export const build = Effect.fn("build")(function* (app: AppConfig, options: Buil
 
 /** Watch the app into `<outdir>/dev` and run it with `effect-gpui-host run --watch`. */
 export const dev = Effect.fn("dev")(function* (app: AppConfig) {
-  const { entry, outdir } = yield* resolveTarget(app, "dev");
+  const { entry, outdir, platform } = yield* resolveTarget(app, "dev");
 
-  yield* watchCompile(entry, outdir, { prepare: prepareApp(app, outdir) });
+  yield* watchCompile(entry, outdir, { platform, prepare: prepareApp(app, outdir, platform) });
   yield* exec(hostBinary(app), ["run", outdir, "--watch"]);
 }, Effect.scoped);
 
@@ -446,6 +507,19 @@ export const bundle = Effect.fn("bundle")(function* (app: AppConfig) {
     });
   }
 
+  const { engine: runtime } = app.entry.platform;
+  let bundledRuntime;
+
+  if (runtime !== "quickjs") {
+    const binary = runtimeBinary(runtime);
+
+    if (!binary) {
+      return yield* new BuildError({ message: `Cannot package ${runtime}. Install it on PATH.` });
+    }
+
+    bundledRuntime = { name: runtime, binary } as const;
+  }
+
   const {
     app: bundlePath,
     name,
@@ -454,6 +528,7 @@ export const bundle = Effect.fn("bundle")(function* (app: AppConfig) {
   } = yield* stageBundle({
     platform: process.platform,
     displayName: app.name,
+    runtime: bundledRuntime,
     host,
     source: outdir,
     out: path.join(root, "bundle"),

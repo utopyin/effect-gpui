@@ -1,6 +1,9 @@
 //! The host process: one GPUI window showing one Effect UI application, with
 //! the JS thread beside it.
 
+#[cfg(target_os = "macos")]
+mod panel;
+
 use std::{
     borrow::Cow,
     cell::{Cell, RefCell},
@@ -35,6 +38,8 @@ pub enum UiMessage {
     Commit(Commit),
     Failed(Option<String>),
     Op(UiOp),
+    #[cfg(target_os = "macos")]
+    DismissPanel,
     /// The app answered the key press or click with this sequence number.
     Answered(u64),
 }
@@ -109,6 +114,10 @@ pub fn run(options: RunOptions) -> Result<(), String> {
 
 fn start(cx: &mut App, config: Config, dir: PathBuf, source: String, watch: bool, registry: Registry) {
     gpui_kit::init(cx);
+    // The component root otherwise paints an opaque surface over the native backdrop.
+    if config.window.background != Background::Opaque {
+        gpui_kit::component::Theme::global_mut(cx).tokens.background = gpui_kit::transparent_black().into();
+    }
     if config.activation == Activation::Accessory {
         cx.set_activation_policy(ActivationPolicy::Accessory);
     }
@@ -131,7 +140,7 @@ fn start(cx: &mut App, config: Config, dir: PathBuf, source: String, watch: bool
         ui: ui.clone(),
         services: services.clone(),
     });
-    let js = JsThread::spawn(source, host);
+    let js = JsThread::configured(source, host, config.runtime, dir.clone());
     set_push(js.sender());
     DESKTOP.with(|desktop| desktop.services.replace(Some(services.clone())));
 
@@ -141,6 +150,14 @@ fn start(cx: &mut App, config: Config, dir: PathBuf, source: String, watch: bool
     let hide_on_blur = config.window.hide_on_blur;
     #[cfg(target_os = "macos")]
     let panel = config.window.kind == WindowKind::Panel;
+    #[cfg(target_os = "macos")]
+    if panel && hide_on_blur {
+        panel::dismiss_outside(ui.clone(), cx);
+    }
+    // AppKit handles panel blur directly. Do not schedule a second app-wide
+    // hide from GPUI after another window has taken keyboard focus.
+    #[cfg(target_os = "macos")]
+    let hide_on_blur = hide_on_blur && !panel;
     let events = js.sender();
     let registry = Rc::new(registry);
 
@@ -151,6 +168,12 @@ fn start(cx: &mut App, config: Config, dir: PathBuf, source: String, watch: bool
             #[cfg(target_os = "macos")]
             if panel {
                 window.set_native_titlebar_visibility(false);
+                if config.window.background != Background::Opaque
+                    && let Some(radius) = config.window.corner_radius
+                    && radius > 0.
+                {
+                    panel::round(window, radius);
+                }
             }
             let effect = cx.new(|_| EffectView::new(events, registry));
             *view.borrow_mut() = Some(effect.clone());
@@ -226,6 +249,16 @@ fn start(cx: &mut App, config: Config, dir: PathBuf, source: String, watch: bool
                     view.update(cx, |view, cx| view.fail(failure, cx));
                 }
                 UiMessage::Op(op) => run_op(op, cx),
+                #[cfg(target_os = "macos")]
+                UiMessage::DismissPanel => {
+                    // A nonactivating panel can remain onscreen when the app
+                    // is already inactive. Remove the window from the screen
+                    // directly and leave focus with the new key window.
+                    if set_visible(false) {
+                        with_window(cx, |window| panel::order_out(window));
+                        push(json!({ "type": "window", "visible": false }));
+                    }
+                }
                 UiMessage::Answered(seq) => {
                     let gate = view.read(cx).gate.clone();
                     if gate.borrow_mut().answered(seq) {
@@ -445,8 +478,7 @@ fn on_activation(active: bool, hide_on_blur: bool, cx: &mut App) {
         return;
     }
     // Activated while it should be hidden: the platform's launch activation.
-    // Losing the keyboard with `hideOnBlur`: a launcher dismissed by a click
-    // elsewhere.
+    // Losing the keyboard with `hideOnBlur`: dismiss the window.
     if (active && !visible) || (!active && visible && hide_on_blur) {
         cx.spawn(async move |cx| {
             let _ = cx.update(hide);

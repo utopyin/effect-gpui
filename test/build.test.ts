@@ -5,7 +5,7 @@ import { NodeServices } from "@effect/platform-node";
 import { Effect } from "effect";
 import { mkdir, readFile, writeFile, mkdtemp, rename, rm, stat, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { buildApp, watchBuild } from "../src/build.ts";
 import { hostPackage, stageBundle } from "../src/packaging.ts";
 
@@ -118,6 +118,9 @@ test("bundles stage the executable and assets where each native host looks for t
 
   await mkdir(join(source, "icons"), { recursive: true });
   await writeFile(host, "binary", { mode: 0o644 });
+  const runtime = { name: "bun", binary: join(dir, "bun") } as const;
+
+  await writeFile(runtime.binary, "runtime");
   await writeFile(join(source, "main.js"), "entry");
   await writeFile(join(source, "icons", "mark.svg"), "asset");
 
@@ -126,15 +129,19 @@ test("bundles stage the executable and assets where each native host looks for t
     ["linux", "A Demo", "A Demo", "A Demo", "app"],
     ["win32", "A Demo", "A Demo", "A Demo.exe", "app"],
     ["win32", "CON", "_CON", "_CON.exe", "app"],
+    ["linux", "effect-gpui-bun", "effect-gpui-bun", "effect-gpui-app", "app"],
     ["linux", "app", "app", "effect-gpui-app", "app"],
     ["linux", "../demo", "..-demo", "..-demo", "app"],
   ] as const) {
     const { app } = await Effect.runPromise(
-      stageBundle({ platform, displayName, host, source, out }).pipe(
+      stageBundle({ platform, displayName, host, source, out, runtime }).pipe(
         Effect.provide(NodeServices.layer),
       ),
     );
 
+    const engine = platform === "win32" ? "effect-gpui-bun.exe" : "effect-gpui-bun";
+
+    expect(await readFile(join(app, dirname(executable), engine), "utf8")).toBe("runtime");
     expect(await readdir(out)).toEqual([folder]);
     expect(app).toBe(join(out, folder));
     expect(await readFile(join(app, executable), "utf8")).toBe("binary");

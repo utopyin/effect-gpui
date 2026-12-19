@@ -10,17 +10,12 @@ import { app, type AppDefinition, type AppOptions, type AppWindow } from "effect
 ## app
 
 ```ts
-function app<Props, Model, Msg, Events>(
-  component: Component,
-  props: Props,
-  setup?:
-    | AppOptions<Events>
-    | ((
-        send: (message: Msg) => void,
-        restored: Model | undefined,
-        window: AppWindow,
-      ) => AppOptions<Events>),
-): AppDefinition<Props, Model, Msg, Events>;
+export default app({
+  name: "Counter",
+  main: import.meta.url,
+  component: Counter,
+  props: {},
+});
 ```
 
 Registers the root component with effect-gpui-host. Default-export the result
@@ -30,6 +25,46 @@ the definition.
 
 `setup` runs once per mount, before the first render. A hot reload mounts
 again, so it runs again. See [Mounting and lifetime](/docs/guides/lifetime).
+
+## Platform services
+
+Use the same import for every runtime. Pass plain props or an Effect that
+produces the root props. When the [build selects Bun or Node.js](/docs/api/cli#choosing-a-runtime),
+the selected layer supplies the root component
+and its descendants with `FileSystem`, `Path`, `ChildProcessSpawner`, `Stdio`
+and `Terminal`. The app closes the layer on reload or quit.
+
+```ts
+import { Effect, FileSystem } from "effect";
+import { app } from "effect-gpui/app";
+import { Launcher } from "./launcher.ts";
+
+const makeCountApplications = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  return fs.readDirectory("/Applications").pipe(
+    Effect.map((entries) => entries.filter((entry) => entry.endsWith(".app")).length),
+    Effect.orElseSucceed(() => 0),
+  );
+});
+
+const props = Effect.gen(function* () {
+  const count = yield* makeCountApplications;
+  const applicationsCount = yield* count;
+  return { count: applicationsCount };
+});
+
+export default app({ name: "Launcher", main: import.meta.url, component: Launcher, props });
+```
+
+The host waits for props before mounting. Handle expected errors in the
+Effect. QuickJS starts synchronously and has no built-in filesystem or process
+services. You can [supply custom services](/docs/api/cli#custom-application-services)
+on any engine. Use synchronous layers and props Effects on QuickJS.
+
+Type-check the build script with your app. A root or props
+Effect requiring `FileSystem` leaves `Runtime<FileSystem>` unsatisfied under
+the default QuickJS platform, so TypeScript rejects the call to `Cli.run`. This checks declared
+Effect services. It cannot detect asynchronous work or arbitrary JS imports.
 
 ## AppOptions
 
@@ -57,12 +92,7 @@ focus an element that the same update creates.
 
 ## AppDefinition
 
-```ts
-interface AppDefinition<Props, Model, Msg, Events> {
-  readonly component: Component;
-  readonly props: Props;
-}
-```
-
-The root component and its props, for tests or for mounting with
-[`GpuiHost.mount`](/docs/api/gpui-host).
+The `app()` Effect resolves to an `AppDefinition`. It exposes the component and props for tests, plus the app metadata
+and an `entry` containing the source URL and selected target for [build tasks](/docs/api/build). Import the Effect
+in your build script. Module-level code runs during that import, so keep
+application I/O inside the props Effect or component.
