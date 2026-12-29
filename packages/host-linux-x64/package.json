@@ -1,6 +1,6 @@
 {
   "name": "@effect-gpui/host-linux-x64",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "The prebuilt effect-gpui-host for Linux on x64 (glibc).",
   "repository": {
     "type": "git",
