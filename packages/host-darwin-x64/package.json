@@ -1,6 +1,6 @@
 {
   "name": "@effect-gpui/host-darwin-x64",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "The prebuilt effect-gpui-host for macOS on Intel.",
   "repository": {
     "type": "git",
